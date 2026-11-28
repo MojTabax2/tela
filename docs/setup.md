@@ -1,10 +1,13 @@
 # Setup: local development and the real Firebase project
 
+Firebase project: **`tela-be8bc`** (CLI alias `prod`). Local emulators use `demo-tela`.
+Every command targets Tela explicitly (`--project prod` / `tela-be8bc`). No other project on the account is touched.
+
 ## 1. Local (emulators, no cloud needed)
 
 Prerequisites:
 - **Node 22+**
-- **JDK 21+**. The Firestore emulator refuses older Java. This machine had Java 11.
+- **JDK 21+**. The Firestore emulator refuses older Java (this machine has Java 11).
   ```powershell
   winget install EclipseAdoptium.Temurin.21.JDK
   ```
@@ -28,9 +31,7 @@ In a second terminal:
 npm run dev
 ```
 
-Open http://localhost:5173. Useful routes: `/me` (profile + Demo mode toggle) and `/dev/ai` (AI lab: badge, router, activity log).
-
-Emulator mode uses the `demo-tela` project id. AI Logic has no emulator, so AI calls fail locally (the router and activity log still show the routing decision) until you point the app at the real project (§2).
+Open http://localhost:5173. Useful routes: `/me` (profile + Demo mode toggle) and `/dev/ai` (AI lab).
 
 Checks:
 ```powershell
@@ -44,45 +45,40 @@ npm run test:rules
 ```
 (`test:rules` needs JDK 21.)
 
-## 2. The real Firebase project (one-time, about 20 minutes)
+## 2. The Firebase project
 
-1. **Sign in to the CLI:**
-   ```powershell
-   npx firebase login
-   ```
-2. **Create the project** at https://console.firebase.google.com (e.g. "Tela"). Google Analytics is optional.
-3. **Upgrade to Blaze** (needed for Functions, Secret Manager and the second database). **Set a budget alert right away** (e.g. $10/month) under Google Cloud → Billing → Budgets & alerts.
-4. **Firestore:** create the `(default)` database (production mode, location `nam5` or nearest). Then create the demo database in the **same location**:
-   ```powershell
-   npx firebase firestore:databases:create demo --location=nam5 --project <your-project-id>
-   ```
-5. **Authentication:** enable the **Google** and **Anonymous** providers.
-6. **AI Logic:** console → AI Logic → Get started → **Gemini Developer API**.
-7. **App Check:** register the web app with **reCAPTCHA Enterprise** (key allowed on `<project>.web.app` and `<project>.firebaseapp.com`). AI Logic enforces App Check. Callables enforce it outside the emulator.
-   For localhost against the real project, run the app once, copy the **App Check debug token** printed in the browser console, and add it under App Check → Apps → Manage debug tokens.
-8. **Register the web app** (Project settings → Your apps → Web) and put its config in **`apps/web/.env.production.local`** (used by `vite build`):
-   ```
-   VITE_USE_EMULATORS=false
-   VITE_FIREBASE_API_KEY=...
-   VITE_FIREBASE_AUTH_DOMAIN=...
-   VITE_FIREBASE_PROJECT_ID=...
-   VITE_FIREBASE_STORAGE_BUCKET=...
-   VITE_FIREBASE_MESSAGING_SENDER_ID=...
-   VITE_FIREBASE_APP_ID=...
-   VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=...
-   ```
-   To run the dev server against the real project instead of emulators, put the same values in `.env.local` with `VITE_USE_EMULATORS=false`.
-9. **Add the CLI alias** (emulators keep using `demo-tela`, and deploys always target `prod`):
-   ```powershell
-   npx firebase use --add
-   ```
-   Pick the project and name the alias `prod`.
-10. **Deploy** (Hosting, Functions, rules for both databases, indexes):
-    ```powershell
-    npm run deploy
-    ```
-11. **Verify** in a clean Chrome profile: sign in → `/me` → toggle Demo mode on and off → `/dev/ai` → "Say hello" (cloud or on-device badge) → "Structure trait".
-    For on-device: Chrome 139+, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart Chrome, and click "Enable private on-device AI".
+### Done (Nov 28)
+- [x] Project created (`tela-be8bc`). CLI logged in. `prod` alias in `.firebaserc`
+- [x] Web app "Tela Web" registered. Its config is in `apps/web/.env.production.local` (gitignored)
+- [x] Hosting deployed: https://tela-be8bc.web.app
+
+### Console steps (owner only, a few clicks each)
+1. **Authentication** → Get started → enable **Google** and **Anonymous**. *(Until then, sign-in shows `auth/configuration-not-found`.)*
+2. **Firestore Database** → Create database → **Production mode**, location **`nam5` (United States)** unless you want somewhere closer. The location is permanent.
+3. **AI Logic** → Get started → **Gemini Developer API** (works on Spark). If it offers to enforce App Check, skip enforcement until step 4 is done.
+4. **App Check** (free option on Spark):
+   - Create a **reCAPTCHA v3** key at https://www.google.com/recaptcha/admin for domains `tela-be8bc.web.app`, `tela-be8bc.firebaseapp.com` and `localhost`.
+   - In the Firebase console → App Check, register the web app with that key (paste the **secret key** there).
+   - Give the **site key** to Claude, or put it in `VITE_RECAPTCHA_V3_SITE_KEY` in `apps/web/.env.production.local`.
+5. **Plan:** stay on Spark or upgrade to Blaze (see below).
+
+### What Spark can and can't do for Tela
+
+| Works on Spark | Needs Blaze |
+|---|---|
+| Hosting, Auth, Firestore `(default)`, AI Logic (Gemini Developer API + on-device), App Check with reCAPTCHA v3, FCM | **Cloud Functions** (all server logic: world switching, Reach, matching, projections, reminders, crush) · **the second `demo` database** · Secret Manager (HMAC pepper) · paid image models (portraits) |
+
+Blaze keeps the same free quotas. At hackathon scale the expected bill is cents to about $1/month: small charges for function container storage and usage of the `demo` database, which gets no free quota. Set a budget alert (Google Cloud → Billing → Budgets & alerts, e.g. $5). Alerts notify; they don't cap spending.
+
+## 3. Deploy
+
+```powershell
+npm run deploy
+```
+This builds everything and deploys Hosting, Functions and rules for both databases to `prod`. Spark-only (until Blaze):
+```powershell
+npx firebase deploy --only hosting --project prod
+```
 
 ## Feature flags (Functions params)
 

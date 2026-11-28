@@ -22,7 +22,16 @@ export const firebaseOptions: FirebaseOptions = {
   appId: required('VITE_FIREBASE_APP_ID', '1:000000000000:web:0000000000000000'),
 }
 
-export const RECAPTCHA_SITE_KEY = env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY
+/**
+ * App Check provider. reCAPTCHA v3 works on the free Spark plan; Enterprise is
+ * Google's recommendation once billing is on. Set one site key, not both.
+ */
+export const APP_CHECK =
+  env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY
+    ? ({ provider: 'enterprise', siteKey: env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY } as const)
+    : env.VITE_RECAPTCHA_V3_SITE_KEY
+      ? ({ provider: 'v3', siteKey: env.VITE_RECAPTCHA_V3_SITE_KEY } as const)
+      : null
 
 /** Cloud model used by AI Logic for cloud tasks and fallbacks. */
 export const CLOUD_MODEL = env.VITE_CLOUD_MODEL || 'gemini-3.5-flash-lite'

@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-tela"
+    "default": "demo-tela",
+    "prod": "tela-be8bc"
   }
 }
