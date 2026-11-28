@@ -1,0 +1,32 @@
+{
+  "name": "tela",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tela: a private, living map of your relationships, plus the warmest route to anyone. Built with Firebase AI Logic hybrid inference.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "tests/*",
+    "apps/*",
+    "functions"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace apps/web",
+    "build": "npm run build --workspace packages/core && npm run build --workspace functions && npm run build --workspace apps/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "rules:build": "node scripts/build-rules.mjs",
+    "emulators": "npm run rules:build && npm run build --workspace functions && firebase emulators:start",
+    "test:rules": "npm run rules:build && firebase emulators:exec --only firestore \"npm run test:emulator --workspace tests/rules\"",
+    "deploy": "npm run rules:build && npm run build && firebase deploy --project prod"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.37.0",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

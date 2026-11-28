@@ -1,0 +1,171 @@
+# 05 — Dev plan: build in gates, ship at any gate
+
+**Hard deadline:** Sun **Nov 30, 2026, 2:00 PM PT** (22:00 UTC).
+**Feature freeze:** Nov 30, **10:00 AM PT** (18:00 UTC). After that, only the submission block runs.
+
+Each gate leaves the app **deployed, demoable and submittable**. When a gate is done you choose: continue, or jump straight to the **Submission block** (§S).
+
+| Gate | Theme | Est. focused hours | Cumulative | If you stop here, you submit… |
+|---|---|---|---|---|
+| G0 | Foundation (scalable skeleton, two worlds) | 2.5 | 2.5 | (not submittable) |
+| **D** | **Design research + proposal → your approval** | 1 | 3.5 | (no UI is built before this) |
+| **G1** | **My Map + on-device AI** | 4.5 | 8 | 🟡 *Emergency minimum*: a private relationship map with a real hybrid-AI privacy router |
+| **G2** | **Demo world + Reach Sergey Brin** | 4.5 | 12.5 | 🟢 ***Recommended minimum***: the full core idea, live on 1,000 fake users |
+| G3 | Living map: News Pull + reminders | 3.5 | 16 | 🟢 strongest hybrid story (grounded cloud + private on-device) |
+| G4 | Network: matching, faint links, backfill, expand | 4 | 20 | 🔵 full P0 |
+| G5 | Extras: LinkedIn, crush, smart add, push | 3 | 23 | 🔵 P0 + P1 |
+| S | Submission block (fixed) | 3 | 26 | — |
+| T | Teardown of the demo world (after judging) | 0.25 | — | — |
+
+Order is chosen by **judging value per hour**: hybrid inference depth (criterion 1) and the core idea (criterion 4) first, breadth later. Structure (G0) is done properly up front because it's cheap now and expensive later (`03-architecture.md` §12).
+
+**At the end of every gate (≈15 min):** `npm run build` → `firebase deploy` → smoke-test the judge path in a **clean Chrome profile** (with and without the on-device flag) → **record a 15–30 s screen clip** of the new feature (so the video is mostly done by the end) → commit + tag `gate-N`.
+
+---
+
+## G0 — Foundation (2.5h)
+
+**Status (Nov 28):** code complete and verified locally. Waiting on the real Firebase project (`docs/setup.md` §2) and JDK 21 (Firestore emulator + rules tests).
+
+- [ ] Firebase project on **Blaze**: Auth (Google + Anonymous), Firestore **`(default)` + named database `demo`**, Functions, Hosting, **AI Logic (Gemini Developer API)**, App Check (reCAPTCHA Enterprise; debug token for localhost). *Your console steps: `docs/setup.md` §2*
+- [x] Monorepo (npm workspaces): `apps/web` (Vite 8, React 19, TS 7), `functions` (esbuild bundle), `packages/core` (pure TS + zod), `tests/rules`. MIT LICENSE. (`packages/seed` arrives in G2.) *Public GitHub repo: pending your OK*
+- [x] **`apps/web/src/data/world.ts`** + `functions/src/lib/world.ts` (`dbFor`): the only places that choose a database. `setWorldV1` callable flips the `world` claim (Demo mode toggle, default for first sign-in)
+- [x] One rules template → `firestore.rules` + `firestore.demo.rules` (cross-world rejection), wired in `firebase.json`. Rules tests written (`npm run test:rules`), **not yet run (needs JDK 21)**
+- [x] **AI router**: `device` / `cloud` / `hybrid` / `grounded` routes, pseudonymizer with local restore, `deviceReady()`, "Enable private on-device AI" with download progress, **inference badge**, AI Activity log (no content stored). 11 unit tests
+- [x] AI lab at `/dev/ai`: T0 hello (hybrid) + T1 structure-trait (on-device or redacted cloud)
+- [x] Bare shell (routing + auth + Demo toggle in Settings with the disclosure line). **No visual design yet.**
+- [x] Smoke-tested on Auth + Functions emulators: guest sign-in → Demo mode on → reload in demo world → off → back to real. AI lab routed the private task to the redacted cloud (2 names removed). It failed only on the placeholder API key, as expected without a real project
+
+**Done when:** the deployed URL signs in, writes to the right database for each world, and a test prompt shows the correct badge on both paths.
+
+## D — Design research + proposal (1h) → needs your OK
+
+- [ ] Research: game skill-tree / constellation UIs, HUD network maps, and graph-viz showcases (Sigma.js, Cytoscape, force-graph galleries), using the brief and references in `06-design-direction.md`
+- [ ] Prototype the riskiest visual (the constellation map with value rings, sectors, lit vs faint nodes, a route lighting up) on demo-shaped data, so the renderer choice is proven, not guessed
+- [ ] Proposal (published page you can click through): style tile (colors, type, node and medallion states), map mock, Reach route state, side-panel HUD, node card, mobile width
+- [ ] **You approve or adjust → then G1 UI starts.** Renderer decision recorded (`react-force-graph-2d` vs Sigma.js vs PixiJS behind `GraphView`)
+
+## G1 — My Map + on-device AI (4.5h) → 🟡 Ship gate
+
+- [ ] Design tokens + component styling from the approved proposal
+- [ ] Onboarding: name, DOB, emails/phones, socials, **per-field findability toggles**, "Enable private on-device AI" step
+- [ ] Add/edit **place** (name, type, description, socials, website, News Pull toggle)
+- [ ] Add/edit **person** (contacts, DOB, description, socials, connection type + subtype, traits, attach to you or to a place)
+- [ ] **Value**: type prior → **on-device `suggestValue`** (`{delta, reason}`) → slider (0.5 steps) with the reason shown
+- [ ] **On-device `structureTrait`** per trait (JSON)
+- [ ] **Pseudonymizer** + cloud fallback for T1 tasks; AI Activity panel shows tier, where it ran, and what was redacted
+- [ ] **Map** (`GraphView`): approved look, value rings, node states, node card, filters
+- [ ] Triggers v1: `adj` projection on node write (idempotent)
+
+**Done when:** a new real user can build a map of 10+ nodes in `(default)`, with on-device AI suggestions and a visible badge (cloud with redaction when the flag is off).
+
+## G2 — Demo world + Reach Sergey Brin (4.5h) → 🟢 Recommended ship gate
+
+- [ ] `packages/core/reach`: hop strength, pass-through, cost, **reverse hop-limited Bellman–Ford**, best-per-first-ask, overall %, bands. **Golden tests from doc 04 §3 first** (≈30 min)
+- [ ] `entities/` public-entity registry; nodes can carry `publicEntityId`
+- [ ] **`packages/seed`** (`07-demo-world.md`): pioneer-homage name generator (with blocklist) · hand-written story cast fixtures (rich profiles, life events) · "you" template (~35 nodes, family takes your last name, 4 pending requests) · ~1,000 background users (block model + rewiring, curated companies and cities, realistic masked contacts) · **writes only to `demo`** · **asserts distance(you, Sergey) = 4 and the route ranking** after seeding
+- [ ] Portraits: dev-only page generates ~80 portraits with Gemini image generation (Firebase AI Logic) → `demo/avatars/` (one-off, ≈20 min, can run in the background)
+- [ ] **Demo mode toggle**: `setWorldV1` (claim + token refresh + store reload), `enterDemoV1` (profile mirror + template instantiation), **Settings → Reset demo**, `DEMO_DEFAULT_ON` for new accounts, the one disclosure line in Settings/About
+- [ ] **Demo-world guards**: no outbound contact, masked contacts, non-clickable synthetic socials, grounded search only for public entities
+- [ ] Callable `reachV1`: auth, rate limit, world-bound graph load (cached), users-only intermediaries, public/user targets, masking (bands, rounded %, anonymized hidden intermediaries)
+- [ ] Reach UI: target search → route cards (P%, hop bands, weakest link, "via Linus") + overall reach + "searched N people in X ms"; **route lights up on the map**
+- [ ] **On-device "Draft my ask"** with `[ME] [ASK] [TARGET]` placeholders filled in locally
+
+**Done when:** you flip Demo mode on, search Sergey Brin, see "via Linus → Grace → Dennis ≈ 50%" beat the 5-hop family route (≈ 32%) and the investor route (≈ 19%), and draft the ask to Linus on-device.
+
+## G3 — Living map: News Pull + reminders (3.5h)
+
+- [ ] News Pull runner: select (toggle on, or value ≥ 8, not pulled for 20h, max 10) → **grounded cloud search (T0)** → **on-device relevance/action (T1)** → dedupe → `users/{uid}/news`
+- [ ] Trigger it on app open (if > 20h since last) and from a **"Pull now"** button with progress; render grounding sources and search suggestions as required
+- [ ] News feed in the HUD side panel: importance, why it matters, actions (congratulate → on-device draft). Demo: real grounded news for Sergey Brin / Google / Stanford, plus seeded life events (Frances Kernighan opened her bakery)
+- [ ] Scheduled `dailyReminders` (hourly, local 08:00): birthdays + Mother's/Father's Day (US default) + partner anniversary at **10/7/5/3 days** for value ≥ 7 → notifications (runs per world)
+- [ ] Reminder card → **on-device gift ideas from private traits** (Katherine Wirth, birthday in 7 days → blue hydrangeas)
+- [ ] Notification center
+
+## G4 — Network: matching, faint links, backfill, expand (4h)
+
+- [ ] `packages/core/normalize` (email, phone E.164, socials, names, DOB) + tests
+- [ ] HMAC blind index (per-world pepper in Secret Manager): `idx/` and `shadowIdx/` projections
+- [ ] `matchNodeV1`: ≥ 4 facts, or 3 facts + 2 mutual connections; DOB veto → "They're on Tela" chip
+- [ ] Connect → `connectionRequests` + faint `edges` → **Inbox** accept/decline → confirmed, prompt to rate back
+- [ ] **Sign-up backfill** in `completeOnboarding`. Entering Demo mode reuses the same flow ("Jean Postel and 3 others already have you on their map")
+- [ ] **Search-to-add** requiring ≥ 4 correct facts
+- [ ] `expandProfileV1(uid, depth ≤ 3)`: confirmed, visible Tela users only, band-colored edges, a neighbouring constellation fades in with a breadcrumb
+
+## G5 — Extras (3h)
+
+- [ ] **LinkedIn CSV import** → LinkedIn anchor with count (opens LinkedIn), hidden 0.5 nodes, merge with existing
+- [ ] **Crush**: server-only store, mutual → both notified, confirmed partner → "unavailable", otherwise silent; rate limits
+- [ ] **Smart add** (on-device): free text → prefilled person/place/traits form
+- [ ] **FCM web push** for reminders, important news, requests, and mutual crush
+- [ ] Polish: empty states, loading skeletons, mobile width, contrast check
+
+---
+
+## S — Submission block (3h, starts by Nov 30 10:00 AM PT, no exceptions)
+
+1. **Final deploy + judge-path check** (30 min): clean Chrome profile → open the URL → sign in (lands in Demo mode) → Reach Sergey Brin → News → Reminders → toggle Demo mode off and on. Repeat with the on-device flag enabled. Fix only blockers.
+2. **README** (30 min): what it is · **how hybrid inference is used** (tier table + router diagram) · **judge setup** (Chrome 139+, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart, click "Enable private on-device AI", or just use cloud fallback) · demo-world note · architecture · the Reach algorithm in 10 lines · local run · license.
+3. **Video ≤ 3:00** (75 min). Stitch the clips from each gate. Script:
+   - 0:00 **Hook**: "Could you get an intro to Sergey Brin? He's four people away from you, and the best path isn't the obvious one."
+   - 0:15 Sign up → findability toggles → enable on-device AI (download bar) → "4 people already have you on their map"
+   - 0:35 Add a person with traits → ⚡ on-device value suggestion and trait structuring
+   - 0:55 The constellation map: rings = value, lit vs faint, expand Linus's network
+   - 1:15 **Reach Sergey Brin**: via Linus → Grace → Dennis ≈ 50% beats the 5-hop family route (≈ 32%) and the investor route (≈ 19%), while the LinkedIn shortcut is ≈ 0.5%. The route lights up: "searched 1,000 people in 40 ms"
+   - 1:45 **DevTools → Offline**: "Draft my ask" to Linus still works on-device
+   - 2:05 **News Pull**: ☁ grounded real news on Sergey/Google → ⚡ private relevance ("Frances opened her bakery, and she loves frosting")
+   - 2:25 Katherine's birthday in 7 days → on-device gift ideas from traits
+   - 2:40 **AI Activity panel**: what ran where and what was redacted. Close on the privacy promise.
+4. **Devpost write-up** (30 min): Inspiration · What it does · **How we built it (hybrid inference)** · The algorithm · Challenges · Accomplishments · What's next (Spanner Graph, life events, Android, open social APIs) · Built with. Screenshots + repo link. **Submit before 1:00 PM PT**, then use the final hour only to edit text.
+
+## T — Teardown (after judging ends and winners are announced, ≈ Dec 21)
+
+`npm run demo:teardown` → deletes the `demo` database, resets every account's `world` claim to `real` (real accounts are kept), deletes guest accounts and demo assets, turns off `DEMO_WORLD` and `DEMO_DEFAULT_ON`, redeploys, and verifies nothing demo remains. Details in `07-demo-world.md` §6. **Don't run it before judging ends** (Dec 9–16), because judges use the demo.
+
+---
+
+## If you're more than one person
+
+| Track | Owns | Gates |
+|---|---|---|
+| A: Frontend & map | design step, shell, forms, `GraphView`, Reach/News/Inbox UI | D, G1–G4 UI |
+| B: Backend & algorithm | rules, worlds, triggers/projections, `reach`, matching/HMAC, seed, scheduler | G0 core, G2 core, G4 core |
+| C: AI & story | router, pseudonymizer, all AI tasks, AI Activity panel, README, video | G0 router, G1/G3 AI, S |
+
+Interfaces to agree on first (30 min): `packages/core` types + zod schemas (Node, Edge, Entity, ReachResult, NewsItem), callable signatures, and seed IDs.
+
+## Risks & mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Judges don't enable the Chrome flag | Everything works via pseudonymized cloud fallback. The badge and README explain it, and the video shows on-device clearly (offline demo). |
+| On-device model download is slow during recording | Pre-download on the recording machine (`await LanguageModel.create()`) the day before |
+| Gemini free-tier rate limits during News Pull | Cap 10 nodes/run, back off, cache results, seed a few pre-pulled news items |
+| Grounded JSON comes back malformed | Ask for JSON in text, parse leniently, retry once, else show plain summary + sources |
+| App Check blocks anonymous judges | Test the production URL in a clean profile at every gate. Keep reCAPTCHA Enterprise configured for the Hosting domain |
+| Cold starts make Reach feel slow | `minInstances: 1` on `reachV1` during judging week, plus a skeleton UI |
+| Seeded background accidentally beats the story route or puts Sergey within 3 hops | Seed asserts distance = 4 and the ranking, and fails loudly; tune and reseed (deterministic) |
+| Realistic synthetic contacts belong to real strangers | Separate DB and pepper (no matching), masked display, hard no-outbound guard, non-clickable links, no grounded search on synthetic people |
+| Demo mode toggle leaves stale data on screen | One `world.ts` switch point: refresh token → new Firestore instance → clear stores → reload. Tested both directions at every gate |
+| Rules restrict using a real person (Sergey Brin) | `DEMO_TARGET=fictional` and reseed (≈ 5 min) |
+| Design step eats build time | Hard 1h timebox; the prototype is reused as the real `GraphView` |
+| Scope creep | Gates are strict. Nothing from a later gate starts until the current gate is deployed and its clip is recorded |
+| Official rules differ from the mirrors | Paste the rules into `docs/rules.md` before G1 ends |
+
+## First commands (G0)
+
+```powershell
+npm install -g firebase-tools
+```
+```powershell
+firebase login
+```
+```powershell
+npm create vite@latest apps/web -- --template react-ts
+```
+```powershell
+firebase init hosting functions firestore emulators
+```
+```powershell
+firebase firestore:databases:create demo --location=nam5  # use the same location as (default)
+```

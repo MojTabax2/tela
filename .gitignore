@@ -1,0 +1,15 @@
+node_modules/
+dist/
+lib/
+.env
+.env.*
+!.env.example
+*.log
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.DS_Store
+
+# Third-party screenshots used only as private design reference. Never publish them in the public repo.
+docs/design/inspiration/

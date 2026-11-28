@@ -1,0 +1,13 @@
+import { initializeApp } from "firebase-admin/app";
+import { setGlobalOptions } from "firebase-functions/options";
+
+initializeApp();
+
+setGlobalOptions({
+  region: "us-central1",
+  // Hackathon-scale cap. Raise when real traffic arrives.
+  maxInstances: 10,
+});
+
+// Callables are versioned (V1). Breaking changes ship as V2 next to V1.
+export { setWorldV1 } from "./api/setWorld.ts";

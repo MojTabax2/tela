@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+/* Neutral placeholder theme. The real visual design comes after the Design step. */
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: #09090b;
+  color: #f4f4f5;
+}
