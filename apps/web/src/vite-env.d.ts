@@ -12,6 +12,7 @@ interface ImportMetaEnv {
   readonly VITE_RECAPTCHA_V3_SITE_KEY?: string
   readonly VITE_CLOUD_MODEL?: string
   readonly VITE_DEMO_WORLD?: string
+  readonly VITE_AI_INSIGHTS_DEFAULT?: string
 }
 
 interface ImportMeta {

@@ -51,6 +51,31 @@ export const useDeviceModel = create<DeviceModelState>((set, get) => ({
   },
 }))
 
+/**
+ * Starts the one-time on-device model download quietly after the user's first click or key
+ * press anywhere in the app (Chrome only downloads it from a user gesture). Until it's ready,
+ * private tasks use the cloud with names and contacts removed, so nothing waits on it.
+ */
+export function autoEnableDeviceModel(): () => void {
+  if (typeof window === 'undefined' || !globalThis.LanguageModel) return () => {}
+  const handler = () => {
+    off()
+    const { status, check, enable } = useDeviceModel.getState()
+    const go = (s: DeviceStatus) => {
+      if (s === 'downloadable') void enable()
+    }
+    if (status === 'checking') void check().then(go)
+    else go(status)
+  }
+  const off = () => {
+    window.removeEventListener('pointerdown', handler, true)
+    window.removeEventListener('keydown', handler, true)
+  }
+  window.addEventListener('pointerdown', handler, true)
+  window.addEventListener('keydown', handler, true)
+  return off
+}
+
 /** True only when the on-device model can answer right now (no download needed). */
 export async function deviceReady(): Promise<boolean> {
   const state = useDeviceModel.getState()

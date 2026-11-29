@@ -1,9 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, Sparkles, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Plus, X } from 'lucide-react'
 import {
   applyValueDelta,
   CONNECTION_LABELS,
   CONNECTION_TYPES,
+  displayName,
   FAMILY_SUBTYPES,
   MapNode,
   normalizeValue,
@@ -37,7 +38,11 @@ interface Props {
   onCancel: () => void
 }
 
-/** Add or edit a person or place. Value starts from the type prior; on-device AI can nudge it. */
+/**
+ * Add or edit a person or place. The value starts from the type prior and is quietly
+ * refined from your notes; traits are structured privately. AI never shows errors here:
+ * if it can't help, the form simply works without it.
+ */
 export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
   const db = useDb()
   const uid = useSession((s) => s.user?.uid)
@@ -45,20 +50,22 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
   const person = e?.kind === 'person' ? e : undefined
   const placeNode = e?.kind === 'place' ? e : undefined
 
-  const [name, setName] = useState(e?.name ?? '')
+  const [firstName, setFirstName] = useState(person?.firstName ?? '')
+  const [lastName, setLastName] = useState(person?.lastName ?? '')
+  const [placeName, setPlaceName] = useState(placeNode?.name ?? '')
   const [ptype, setPtype] = useState<ConnectionType>(person?.type ?? 'friend')
   const [subtype, setSubtype] = useState<FamilySubtype>(person?.subtype ?? 'parent')
   const [placeType, setPlaceType] = useState<PlaceType>(placeNode?.type ?? 'work')
   const [placeId, setPlaceId] = useState(person?.placeId ?? '')
   const [value, setValue] = useState(e?.value ?? (kind === 'person' ? valuePrior('friend') : PLACE_PRIOR))
+  /** Set when you move the slider yourself; suggestions never override you. */
   const [valueTouched, setValueTouched] = useState(!!e)
   const [valueReason, setValueReason] = useState(e?.valueReason)
   const [suggestion, setSuggestion] = useState<AiResult<ValueSuggestion> | null>(null)
-  const [suggesting, setSuggesting] = useState(false)
   const [description, setDescription] = useState(e?.description ?? '')
   const [traits, setTraits] = useState<NodeTrait[]>(e?.traits ?? [])
   const [traitDraft, setTraitDraft] = useState('')
-  const [traitRun, setTraitRun] = useState<{ busy: boolean; last: AiResult<unknown> | null }>({ busy: false, last: null })
+  const [lastTraitRun, setLastTraitRun] = useState<AiResult<unknown> | null>(null)
   const firstEmail = person?.contacts.find((c) => c.kind === 'email')
   const firstPhone = person?.contacts.find((c) => c.kind === 'phone')
   const [email, setEmail] = useState(firstEmail?.value ?? '')
@@ -71,49 +78,58 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
   const [newsPull, setNewsPull] = useState(e?.newsPull ?? false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const suggestSeq = useRef(0)
 
+  const first = firstName.trim() || 'them'
   const prior = kind === 'person' ? valuePrior(ptype, ptype === 'family' ? subtype : undefined) : PLACE_PRIOR
   const relation = kind === 'person' ? (ptype === 'family' ? `Family (${subtype})` : CONNECTION_LABELS[ptype]) : PLACE_LABELS[placeType]
+  const hasContact = !!(email.trim() || phone.trim())
 
   const onType = (t: ConnectionType, st: FamilySubtype = subtype) => {
     setPtype(t)
-    if (!valueTouched) setValue(valuePrior(t, t === 'family' ? st : undefined))
-  }
-
-  const suggest = async () => {
-    setSuggesting(true)
-    setError(null)
-    try {
-      const res = await runAi(suggestValueTask, {
-        name: name.trim() || 'this person',
-        relation,
-        prior,
-        description,
-        traits: traits.map((t) => t.text),
-      })
-      setSuggestion(res)
-      setValue(applyValueDelta(prior, res.data.delta))
-      setValueReason(res.data.reason)
-      setValueTouched(true)
-    } catch (err) {
-      setError(`Couldn’t suggest a value: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      setSuggesting(false)
+    if (!valueTouched) {
+      setValue(valuePrior(t, t === 'family' ? st : undefined))
+      setValueReason(undefined)
     }
   }
+
+  // Quietly refine the value from your notes and traits (unless you've set it yourself).
+  const notesKey = `${description.trim()}|${traits.map((t) => t.text).join('|')}|${ptype}|${subtype}`
+  useEffect(() => {
+    if (kind !== 'person' || valueTouched || (!description.trim() && traits.length === 0)) return
+    const seq = ++suggestSeq.current
+    const timer = setTimeout(async () => {
+      try {
+        const res = await runAi(suggestValueTask, {
+          name: firstName.trim() || 'this person',
+          relation,
+          prior,
+          description,
+          traits: traits.map((t) => t.text),
+        })
+        if (seq !== suggestSeq.current) return
+        setSuggestion(res)
+        setValue(applyValueDelta(prior, res.data.delta))
+        setValueReason(res.data.reason)
+      } catch {
+        // No suggestion: the type prior stands. Failures show only in the AI view.
+      }
+    }, 1200)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesKey, valueTouched, kind])
 
   const addTrait = async () => {
     const text = traitDraft.trim()
     if (!text) return
     setTraitDraft('')
     setTraits((ts) => [...ts, { text, source: 'manual' }])
-    setTraitRun({ busy: true, last: traitRun.last })
     try {
-      const res = await runAi(structureTraitTask, { personName: name.trim() || 'this person', trait: text })
+      const res = await runAi(structureTraitTask, { personName: firstName.trim() || 'this person', trait: text })
       setTraits((ts) => ts.map((t) => (t.text === text && !t.sentiment ? { ...t, ...res.data } : t)))
-      setTraitRun({ busy: false, last: res })
+      setLastTraitRun(res)
     } catch {
-      setTraitRun({ busy: false, last: null }) // the trait is kept as plain text
+      // Kept as plain text.
     }
   }
 
@@ -125,7 +141,6 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
       ...(e?.socials.slice(1) ?? []),
     ]
     const base = {
-      name,
       value: normalizeValue(value, kind === 'person' ? VALUE_MANUAL_MIN : 0.5),
       valueReason: valueReason || undefined,
       description: description.trim() || undefined,
@@ -143,6 +158,9 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
         ? {
             ...base,
             kind: 'person' as const,
+            name: displayName(firstName, lastName),
+            firstName: firstName.trim(),
+            lastName: lastName.trim() || undefined,
             type: ptype,
             subtype: ptype === 'family' ? subtype : undefined,
             placeId: placeId || undefined,
@@ -153,7 +171,7 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
               ...(person?.contacts.filter((c) => c !== firstEmail && c !== firstPhone) ?? []),
             ],
           }
-        : { ...base, kind: 'place' as const, type: placeType, website: website.trim() || undefined }
+        : { ...base, kind: 'place' as const, name: placeName.trim(), type: placeType, website: website.trim() || undefined }
     const parsed = MapNode.safeParse(candidate)
     if (!parsed.success) {
       setError(parsed.error.issues.map((i) => `${i.path.join('.') || 'node'}: ${i.message}`).join(' · '))
@@ -174,58 +192,69 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
     }
   }
 
+  const canSave = kind === 'person' ? !!firstName.trim() : !!placeName.trim()
+
   return (
     <form onSubmit={onSubmit} className="text-[13px]">
       <p className="hud-label mb-3">{existing ? `Edit ${kind}` : kind === 'person' ? 'Add a person' : 'Add a place'}</p>
 
-      <Field label="Name">
-        <input className="input" value={name} onChange={(ev) => setName(ev.target.value)} autoFocus required maxLength={120} placeholder={kind === 'person' ? 'Linus Engelbart' : 'Northwind Labs'} />
-      </Field>
+      {kind === 'person' ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="First name">
+            <input className="input" value={firstName} onChange={(ev) => setFirstName(ev.target.value)} autoFocus required maxLength={60} placeholder="Linus" />
+          </Field>
+          <Field label="Last name" hint="optional">
+            <input className="input" value={lastName} onChange={(ev) => setLastName(ev.target.value)} maxLength={60} placeholder="Engelbart" />
+          </Field>
+        </div>
+      ) : (
+        <Field label="Name">
+          <input className="input" value={placeName} onChange={(ev) => setPlaceName(ev.target.value)} autoFocus required maxLength={120} placeholder="Northwind Labs" />
+        </Field>
+      )}
 
       {kind === 'person' ? (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Connection">
-              <select className="input" value={ptype} onChange={(ev) => onType(ev.target.value as ConnectionType)}>
-                {PERSON_TYPES.map((t) => (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Connection">
+            <select className="input" value={ptype} onChange={(ev) => onType(ev.target.value as ConnectionType)}>
+              {PERSON_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {CONNECTION_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {ptype === 'family' ? (
+            <Field label="Family">
+              <select
+                className="input"
+                value={subtype}
+                onChange={(ev) => {
+                  const st = ev.target.value as FamilySubtype
+                  setSubtype(st)
+                  onType('family', st)
+                }}
+              >
+                {FAMILY_SUBTYPES.map((t) => (
                   <option key={t} value={t}>
-                    {CONNECTION_LABELS[t]}
+                    {t}
                   </option>
                 ))}
               </select>
             </Field>
-            {ptype === 'family' ? (
-              <Field label="Family">
-                <select
-                  className="input"
-                  value={subtype}
-                  onChange={(ev) => {
-                    const st = ev.target.value as FamilySubtype
-                    setSubtype(st)
-                    onType('family', st)
-                  }}
-                >
-                  {FAMILY_SUBTYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ) : (
-              <Field label="Through">
-                <select className="input" value={placeId} onChange={(ev) => setPlaceId(ev.target.value)}>
-                  <option value="">Directly to you</option>
-                  {places.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.node.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-          </div>
-        </>
+          ) : (
+            <Field label="Through">
+              <select className="input" value={placeId} onChange={(ev) => setPlaceId(ev.target.value)}>
+                <option value="">Directly to you</option>
+                {places.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.node.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </div>
       ) : (
         <Field label="Type">
           <select className="input" value={placeType} onChange={(ev) => setPlaceType(ev.target.value as PlaceType)}>
@@ -238,9 +267,27 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
         </Field>
       )}
 
+      {kind === 'person' && (
+        <div className={`mb-3 rounded-xl border p-3 ${hasContact ? 'border-line' : 'border-gold/40 bg-gold/[0.04]'}`}>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Email">
+              <input className="input" type="email" value={email} onChange={(ev) => setEmail(ev.target.value)} placeholder="linus@example.com" />
+            </Field>
+            <Field label="Phone">
+              <input className="input" type="tel" value={phone} onChange={(ev) => setPhone(ev.target.value)} placeholder="+1 415 555 0100" />
+            </Field>
+          </div>
+          <p className={`-mt-1 text-[12px] ${hasContact ? 'text-ink-3' : 'text-gold'}`}>
+            {hasContact
+              ? `Private to you. If ${first} joins Tela, this is how you'll be connected.`
+              : `Add at least one. It's how Tela connects you when ${first} joins.`}
+          </p>
+        </div>
+      )}
+
       <div className="card mb-3 p-3">
         <div className="flex items-center justify-between">
-          <span className="field-label mb-0">Your value · private</span>
+          <span className="field-label mb-0">How close · private</span>
           <span className="font-mono text-[20px] font-bold text-gold">{value.toFixed(1)}</span>
         </div>
         <input
@@ -255,34 +302,29 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
             setValueTouched(true)
             setValueReason(undefined)
           }}
-          aria-label="Value"
+          aria-label="How close you are"
         />
         <ValueBar value={value} />
-        <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-ink-3">
-          <span>
-            {kind === 'person' ? `${relation} usually starts at ${prior}` : 'How tied you are to this place'}
-            {valueTouched && value !== prior && !valueReason ? ' · set by you' : ''}
-          </span>
-          {kind === 'person' && (
-            <button type="button" className="btn btn-sm" onClick={() => void suggest()} disabled={suggesting}>
-              <Sparkles size={12} /> {suggesting ? 'Thinking…' : 'Suggest'}
-            </button>
+        <div className="mt-1 text-[12px] text-ink-3">
+          {valueReason ? (
+            <span className="flex items-start gap-2 text-ink-2">
+              {suggestion && <InferenceBadge source={suggestion.source} route={suggestion.route} />}
+              <span>Based on your notes: {valueReason}</span>
+            </span>
+          ) : kind === 'person' ? (
+            valueTouched ? 'Set by you' : `${relation} usually starts at ${prior}. Add notes and it adjusts.`
+          ) : (
+            'How tied you are to this place'
           )}
         </div>
-        {valueReason && (
-          <div className="mt-2 flex items-start gap-2 text-[12px] text-ink-2">
-            {suggestion && <InferenceBadge source={suggestion.source} route={suggestion.route} />}
-            <span>{valueReason}</span>
-          </div>
-        )}
       </div>
 
       <Field label="Notes · private">
-        <textarea className="input min-h-[64px]" value={description} onChange={(ev) => setDescription(ev.target.value)} maxLength={2000} placeholder={kind === 'person' ? 'We met at Hack the Bay; shipped 4 projects together…' : 'What this place means to you'} />
+        <textarea className="input min-h-[64px]" value={description} onChange={(ev) => setDescription(ev.target.value)} maxLength={2000} placeholder={kind === 'person' ? 'Met at a hackathon; we shipped 4 projects together…' : 'What this place means to you'} />
       </Field>
 
       {kind === 'person' && (
-        <Field label="Traits · structured on-device" hint={traitRun.busy ? 'structuring…' : undefined}>
+        <Field label="Traits · private">
           <div className="flex gap-1.5">
             <input
               className="input"
@@ -294,26 +336,23 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
                   void addTrait()
                 }
               }}
-              placeholder="Hates spiders"
+              placeholder="Loves blue hydrangeas"
               maxLength={200}
             />
             <button type="button" className="btn btn-ghost" onClick={() => void addTrait()} aria-label="Add trait">
               <Plus size={14} />
             </button>
           </div>
-          {traitRun.last && (
+          {lastTraitRun && (
             <div className="mt-1.5">
-              <InferenceBadge source={traitRun.last.source} route={traitRun.last.route} />
+              <InferenceBadge source={lastTraitRun.source} route={lastTraitRun.route} />
             </div>
           )}
           <ul className="mt-1.5">
             {traits.map((t, i) => (
               <li key={`${t.text}-${i}`} className="flex items-center gap-2 border-b border-dashed border-line py-1">
-                <span className="w-[62px] flex-none font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink-3 uppercase">{t.sentiment ?? '…'}</span>
-                <span className="flex-1">
-                  {t.text}
-                  {t.object && <span className="ml-1.5 font-mono text-[10.5px] text-ink-3">{t.object} · {t.category}</span>}
-                </span>
+                <span className="w-[62px] flex-none font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink-3 uppercase">{t.sentiment ?? 'note'}</span>
+                <span className="flex-1">{t.text}</span>
                 <button type="button" className="text-ink-3 hover:text-coral" onClick={() => setTraits((ts) => ts.filter((_, j) => j !== i))} aria-label={`Remove ${t.text}`}>
                   <X size={13} />
                 </button>
@@ -323,23 +362,15 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
         </Field>
       )}
 
-      <details className="mb-3 rounded-xl border border-line px-3 py-2" open={!!(email || phone || dob || handle || website)}>
+      <details className="mb-3 rounded-xl border border-line px-3 py-2" open={!!(dob || handle || website)}>
         <summary className="cursor-pointer font-mono text-[10.5px] font-semibold tracking-[0.12em] text-ink-3 uppercase">
-          {kind === 'person' ? 'Contact, birthday, socials' : 'Website and socials'}
+          {kind === 'person' ? 'Birthday and socials' : 'Website and socials'}
         </summary>
         <div className="mt-2">
           {kind === 'person' ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Email">
-                <input className="input" type="email" value={email} onChange={(ev) => setEmail(ev.target.value)} />
-              </Field>
-              <Field label="Phone">
-                <input className="input" type="tel" value={phone} onChange={(ev) => setPhone(ev.target.value)} />
-              </Field>
-              <Field label="Birthday">
-                <input className="input" type="date" value={dob} onChange={(ev) => setDob(ev.target.value)} />
-              </Field>
-            </div>
+            <Field label="Birthday" hint="for reminders">
+              <input className="input" type="date" value={dob} onChange={(ev) => setDob(ev.target.value)} />
+            </Field>
           ) : (
             <Field label="Website">
               <input className="input" value={website} onChange={(ev) => setWebsite(ev.target.value)} placeholder="northwind.example" />
@@ -370,7 +401,7 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
 
       {error && <p className="mb-3 text-[12.5px] text-coral">{error}</p>}
       <div className="flex gap-2">
-        <button className="btn btn-primary flex-1" disabled={saving || !name.trim()}>
+        <button className="btn btn-primary flex-1" disabled={saving || !canSave}>
           {saving ? 'Saving…' : existing ? 'Save changes' : kind === 'person' ? 'Add to my map' : 'Add place'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>

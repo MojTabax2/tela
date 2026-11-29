@@ -145,4 +145,6 @@ Every synthetic user gets a **mixed** name: one pioneer's first name with anothe
 3. Deletes the `demo/` Storage prefix and the `HMAC_PEPPER_DEMO` secret
 4. Sets `DEMO_WORLD=off` and `DEMO_DEFAULT_ON=off`. The Demo mode toggle, demo triggers and the disclosure line disappear on the next deploy.
 
+It also sets `VITE_AI_INSIGHTS_DEFAULT=false` in `apps/web/.env.production`, so after judging the AI view ("Show how Tela's AI works") is off unless a user turns it on.
+
 A post-teardown check asserts that the `demo` database is gone and no token carries `world: "demo"`. The real `(default)` database is never touched.

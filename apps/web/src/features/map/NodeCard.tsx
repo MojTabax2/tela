@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
-import type { ProfileDoc } from '@tela/core'
+import { Link } from 'react-router'
+import { nodeCompleteness, profileCompleteness, type Completeness, type ProfileDoc } from '@tela/core'
 import type { StoredNode } from '../../data/repos/nodes.ts'
 import type { GNode } from '../../map/layout.ts'
 import { SECTOR_STYLE } from '../../map/theme.ts'
-import { AiChip } from '../../components/InferenceBadge.tsx'
 import { relationLabel } from './labels.ts'
 import { Medal, SentimentTag, ValueBar, ValueReadout } from './parts.tsx'
 
@@ -26,6 +26,7 @@ export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
   const n = s.node
   const place = n.kind === 'person' && n.placeId ? all.find((x) => x.id === n.placeId) : undefined
   const attached = n.kind === 'place' ? all.filter((x) => x.node.kind === 'person' && x.node.placeId === s.id) : []
+  const completeness = nodeCompleteness(n, attached.length)
 
   return (
     <div>
@@ -47,11 +48,10 @@ export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
       </div>
       <ValueReadout value={n.value} />
       <ValueBar value={n.value} />
-      {n.valueReason && (
-        <p className="mt-1 flex items-start gap-2 text-[12px] text-ink-2">
-          <AiChip where="device" label="Why" /> {n.valueReason}
-        </p>
-      )}
+      {n.valueReason && <p className="mt-1 text-[12px] text-ink-2">Based on your notes: {n.valueReason}</p>}
+
+      <Charted completeness={completeness} onEdit={onEdit} />
+
 
       <div className="mt-4 mb-2 flex gap-1 border-b border-line">
         {(['overview', 'traits'] as const).map((t) => (
@@ -159,6 +159,32 @@ export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
   )
 }
 
+/** How complete this card is, and the one thing most worth adding next. */
+function Charted({ completeness, onEdit }: { completeness: Completeness; onEdit: () => void }) {
+  const { score, next } = completeness
+  return (
+    <div className={`mt-3 rounded-xl border p-3 ${next ? 'border-gold/30 bg-gold/[0.04]' : 'border-line'}`}>
+      <div className="flex items-center justify-between">
+        <span className="hud-label">Charted</span>
+        <span className="font-mono text-[12px] font-bold text-gold">{score}%</span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
+        <div className="h-full rounded-full bg-gold shadow-[0_0_8px_rgba(255,196,90,.5)]" style={{ width: `${score}%` }} />
+      </div>
+      {next ? (
+        <div className="mt-2 flex items-start justify-between gap-2 text-[12.5px]">
+          <span className="text-ink-2">{next.why}.</span>
+          <button className="btn btn-sm flex-none" onClick={onEdit}>
+            Add
+          </button>
+        </div>
+      ) : (
+        <p className="mt-2 text-[12.5px] text-ink-3">Fully charted.</p>
+      )}
+    </div>
+  )
+}
+
 function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div className="flex gap-2 border-b border-dashed border-line py-1.5">
@@ -169,6 +195,7 @@ function Row({ k, children }: { k: string; children: ReactNode }) {
 }
 
 export function YouCard({ profile }: { profile: ProfileDoc | null }) {
+  const c = profileCompleteness(profile)
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -184,6 +211,23 @@ export function YouCard({ profile }: { profile: ProfileDoc | null }) {
         {profile?.fact?.text}
       </div>
       <p className="mt-2 text-[12px] text-ink-3">Shown to your confirmed connections. Your date of birth and email stay private.</p>
+      <div className="mt-4 rounded-xl border border-gold/30 bg-gold/[0.04] p-3">
+        <div className="flex items-center justify-between">
+          <span className="hud-label">Your star</span>
+          <span className="font-mono text-[12px] font-bold text-gold">{c.score}% lit</span>
+        </div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-gold" style={{ width: `${c.score}%` }} />
+        </div>
+        {c.next && (
+          <p className="mt-2 text-[12.5px] text-ink-2">
+            Next: <b className="text-ink">{c.next.label}</b>. {c.next.why}.
+          </p>
+        )}
+        <Link to="/me" className="btn btn-sm mt-2">
+          Complete your profile
+        </Link>
+      </div>
     </div>
   )
 }

@@ -63,6 +63,13 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 - [x] **Pseudonymizer** + redacted cloud fallback for T1 (existing router); AI Activity in the Feed tab
 - [x] **Map** (`GraphView`): the approved look (rings, sectors, stars by value, place hexagons, labels that never overlap), node card, star color toggle, "dim below" filter, fit, empty state
 - [x] Triggers v1: `adjOnNodeWriteReal` / `adjOnNodeWriteDemo` keep `adj/{uid}` in sync (idempotent; suggested links stay private)
+- [x] **Round 2 (your feedback, Nov 29):**
+  - App Check fixed: its Fraud Defense config held the wrong key (likely the reCAPTCHA secret), so every token failed. The site key was set via the App Check API, and the exchange now returns 200.
+  - **AI invisible:** no badges, errors or activity for users; silent fallbacks; the on-device model downloads after the first click; the value refines itself from notes. The **AI view** switch on Me defaults to `VITE_AI_INSIGHTS_DEFAULT` (on for judging).
+  - **First + last name** for you and for every person (older docs upgraded on read).
+  - **Richer profile** on Me (phones, extra emails, socials, city, work, school, bio, interests).
+  - **Lighting up:** the gold arc around your star, the Me checklist, Feed nudges, "Charted" on cards with the next best field, and the contact box up front in the person form.
+  - **Soft unlock:** Reach at 60% + 5 people (always open in the demo world).
 
 **Done when:** a new real user can build a map of 10+ nodes in `(default)`, with on-device AI suggestions and a visible badge (cloud with redaction when the flag is off).
 
@@ -128,7 +135,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## T — Teardown (after judging ends and winners are announced, ≈ Dec 21)
 
-`npm run demo:teardown` → deletes the `demo` database, resets every account's `world` claim to `real` (real accounts are kept), deletes guest accounts and demo assets, turns off `DEMO_WORLD` and `DEMO_DEFAULT_ON`, redeploys, and verifies nothing demo remains. Details in `07-demo-world.md` §6. **Don't run it before judging ends** (Dec 9–16), because judges use the demo.
+`npm run demo:teardown` → deletes the `demo` database, resets every account's `world` claim to `real` (real accounts are kept), deletes guest accounts and demo assets, turns off `DEMO_WORLD` and `DEMO_DEFAULT_ON`, sets `VITE_AI_INSIGHTS_DEFAULT=false` (AI view off by default), redeploys, and verifies nothing demo remains. Details in `07-demo-world.md` §6. **Don't run it before judging ends** (Dec 9–16), because judges use the demo.
 
 ---
 

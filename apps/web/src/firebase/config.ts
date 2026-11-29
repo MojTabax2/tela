@@ -39,6 +39,13 @@ export const CLOUD_MODEL = env.VITE_CLOUD_MODEL || 'gemini-3.5-flash-lite'
 /** Whether to show the Demo mode toggle. The server's DEMO_WORLD flag is the real gate. */
 export const DEMO_WORLD_ENABLED = env.VITE_DEMO_WORLD !== 'false'
 
+/**
+ * Default for Me → "Show how Tela's AI works" (badges + AI activity). On during the
+ * judging period so judges see the hybrid AI without looking for it; set it to false
+ * afterwards (apps/web/.env.production) and users see no AI plumbing unless they opt in.
+ */
+export const AI_INSIGHTS_DEFAULT = env.VITE_AI_INSIGHTS_DEFAULT === 'true'
+
 export const FUNCTIONS_REGION = 'us-central1'
 
 export const EMULATOR_HOST = '127.0.0.1'

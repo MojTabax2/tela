@@ -11,7 +11,7 @@ import {
   type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { MapNode } from '@tela/core'
+import { MapNode, parseMapNode } from '@tela/core'
 
 /** A node on my map, as stored at users/{uid}/nodes/{id}. Owner-only. */
 export interface StoredNode {
@@ -35,7 +35,7 @@ export function watchNodes(
       const nodes: StoredNode[] = []
       for (const d of snap.docs) {
         const data = d.data()
-        const parsed = MapNode.safeParse(data)
+        const parsed = parseMapNode(data)
         if (parsed.success) nodes.push({ id: d.id, node: parsed.data, createdAt: data.createdAt as Timestamp | undefined })
         else console.warn(`[nodes] skipped invalid node ${d.id}`, parsed.error.issues)
       }

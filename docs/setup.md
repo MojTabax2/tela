@@ -122,4 +122,10 @@ npx firebase deploy --only firestore --project prod
 | `DEMO_WORLD` | `true` | Demo mode exists. Set `false` at teardown |
 | `DEMO_DEFAULT_ON` | `false` | New accounts start in Demo mode. Set `true` for the judging window |
 
+Web build flag (`apps/web/.env.production`, committed; rebuild + redeploy Hosting after a change):
+
+| Flag | Now | Meaning |
+|---|---|---|
+| `VITE_AI_INSIGHTS_DEFAULT` | `true` | Default of Me → "Show how Tela's AI works" (badges, on-device card, AI activity). **Set `false` after judging**; users can still turn it on themselves |
+
 Values for the real project live in `functions/.env.prod` (committed; flags only, never secrets). Change one (e.g. `DEMO_DEFAULT_ON=true`), then redeploy Functions.

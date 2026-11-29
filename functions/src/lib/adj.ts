@@ -1,4 +1,4 @@
-import { MapNode } from "@tela/core";
+import { parseMapNode } from "@tela/core";
 
 /**
  * The routing graph (`adj/{uid}`) is a projection of a user's map: one entry per
@@ -39,7 +39,7 @@ export function adjKey(nodeId: string, data: KeyFields | null | undefined): stri
 
 /** The entry for a node document, or null when the document isn't a valid node. */
 export function adjEntry(data: unknown): AdjEntry | null {
-  const parsed = MapNode.safeParse(data);
+  const parsed = parseMapNode(data);
   if (!parsed.success) return null;
   const n = parsed.data;
   return { r: n.value, kind: n.kind, type: n.type, faint: n.linkStatus === "faint" };

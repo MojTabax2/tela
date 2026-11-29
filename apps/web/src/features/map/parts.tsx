@@ -17,6 +17,7 @@ const tilePainters = makePainters({
   dense: false,
   minValue: 0,
   sectorCounts: EMPTY_COUNTS,
+  profileScore: 0,
 })
 
 /** A node drawn exactly as on the map, for cards and headers. */

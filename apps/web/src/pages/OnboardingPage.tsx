@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { FACT_MAX, FACT_MIN, OnboardingInput, type StructuredTrait } from '@tela/core'
+import { FACT_MAX, FACT_MIN, OnboardingInput, splitName, type StructuredTrait } from '@tela/core'
 import { runAi, type AiResult } from '../ai/index.ts'
+import { useAiInsights } from '../ai/insights.ts'
 import { structureTraitTask } from '../ai/tasks/structureTrait.ts'
 import { completeOnboarding } from '../data/repos/profile.ts'
 import { signOut, useDb, useSession } from '../data/session.ts'
@@ -9,7 +10,7 @@ import { InferenceBadge } from '../components/InferenceBadge.tsx'
 import { StarField } from '../components/StarField.tsx'
 import { TelaMark } from '../components/TelaMark.tsx'
 
-type Field = 'name' | 'dob' | 'email' | 'fact'
+type Field = 'firstName' | 'lastName' | 'dob' | 'email' | 'fact'
 
 /**
  * The profile gate: "Light your star". Four fields, then the map opens.
@@ -18,7 +19,10 @@ type Field = 'name' | 'dob' | 'email' | 'fact'
 export function OnboardingPage() {
   const user = useSession((s) => s.user)
   const db = useDb()
-  const [name, setName] = useState(user?.displayName ?? '')
+  const fromName = splitName(user?.displayName ?? '')
+  const [firstName, setFirstName] = useState(fromName.firstName)
+  const [lastName, setLastName] = useState(fromName.lastName ?? '')
+  const insights = useAiInsights((s) => s.on)
   const [dob, setDob] = useState('')
   const [email, setEmail] = useState(user?.email ?? '')
   const [fact, setFact] = useState('')
@@ -34,15 +38,15 @@ export function OnboardingPage() {
   const emailVerified = !!user?.emailVerified && !!user.email && user.email === email.trim().toLowerCase()
 
   const parsed = useMemo(
-    () => OnboardingInput.safeParse({ name, dob, email, fact: { text: fact } }),
-    [name, dob, email, fact],
+    () => OnboardingInput.safeParse({ firstName, lastName: lastName.trim() || undefined, dob, email, fact: { text: fact } }),
+    [firstName, lastName, dob, email, fact],
   )
   const issues = useMemo(() => {
     const out: Partial<Record<Field, string>> = {}
     if (!parsed.success) for (const i of parsed.error.issues) out[i.path[0] as Field] ??= i.message
     return out
   }, [parsed])
-  const okCount = (['name', 'dob', 'email', 'fact'] as const).filter((f) => !issues[f]).length
+  const okCount = (['firstName', 'dob', 'email', 'fact'] as const).filter((f) => !issues[f]).length
 
   // Structure the fact on-device once typing pauses.
   useEffect(() => {
@@ -52,7 +56,7 @@ export function OnboardingPage() {
       lastStructured.current = text
       setStructuring(true)
       try {
-        setStructured({ text, result: await runAi(structureTraitTask, { personName: name.trim() || 'me', trait: text }) })
+        setStructured({ text, result: await runAi(structureTraitTask, { personName: firstName.trim() || 'me', trait: text }) })
       } catch {
         setStructured(null) // still fine: the fact is saved as text
       } finally {
@@ -60,13 +64,13 @@ export function OnboardingPage() {
       }
     }, 900)
     return () => clearTimeout(timer)
-  }, [fact, name])
+  }, [fact, firstName])
 
   if (!user) return null
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setTouched({ name: true, dob: true, email: true, fact: true })
+    setTouched({ firstName: true, dob: true, email: true, fact: true })
     if (!parsed.success) return
     setSaving(true)
     setError(null)
@@ -94,7 +98,7 @@ export function OnboardingPage() {
         <p className="hud-label mt-6">Before your map opens</p>
         <h1 className="mt-1 text-[22px] font-bold">Light your star</h1>
         <p className="text-[13px] text-ink-3">
-          Four things, about a minute. Confirmed connections see your name and your fact. Date of birth and email stay private.
+          About a minute. Confirmed connections see your name and your fact. Date of birth and email stay private.
         </p>
         <div className="my-4 flex gap-1.5" aria-label={`${okCount} of 4 done`}>
           {[0, 1, 2, 3].map((i) => (
@@ -105,9 +109,14 @@ export function OnboardingPage() {
           ))}
         </div>
 
-        <Labeled label="Name" hint={fromGoogle && user.displayName === name ? 'from Google' : undefined} error={show('name')}>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} autoComplete="name" aria-invalid={!!show('name')} />
-        </Labeled>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Labeled label="First name" hint={fromGoogle && fromName.firstName && firstName === fromName.firstName ? 'from Google' : undefined} error={show('firstName')}>
+            <input className="input" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, firstName: true }))} autoComplete="given-name" aria-invalid={!!show('firstName')} />
+          </Labeled>
+          <Labeled label="Last name" hint="optional">
+            <input className="input" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+          </Labeled>
+        </div>
         <Labeled label="Date of birth" hint="private" error={show('dob')}>
           <input className="input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, dob: true }))} autoComplete="bday" aria-invalid={!!show('dob')} />
         </Labeled>
@@ -125,8 +134,8 @@ export function OnboardingPage() {
             aria-invalid={!!show('fact')}
           />
           <div className="mt-2 flex min-h-[22px] flex-wrap items-center gap-1.5">
-            {structuring && <span className="hud-label">structuring…</span>}
-            {!structuring && structured?.text === fact.trim() && (
+            {insights && structuring && <span className="hud-label">structuring…</span>}
+            {insights && !structuring && structured?.text === fact.trim() && (
               <>
                 <InferenceBadge source={structured.result.source} route={structured.result.route} />
                 {[structured.result.data.sentiment, structured.result.data.object, structured.result.data.category].map((v) => (
@@ -139,9 +148,11 @@ export function OnboardingPage() {
           </div>
         </Labeled>
 
-        <div className="mt-3">
-          <DeviceModelCard compact />
-        </div>
+        {insights && (
+          <div className="mt-3">
+            <DeviceModelCard compact />
+          </div>
+        )}
 
         <button className="btn btn-primary mt-5 w-full py-3 text-[14px]" disabled={saving}>
           {saving ? 'Lighting your star…' : 'Open my map'}

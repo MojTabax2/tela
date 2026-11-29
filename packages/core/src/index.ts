@@ -6,3 +6,4 @@ export * from "./schemas.ts";
 export * from "./traits.ts";
 export * from "./profile.ts";
 export * from "./node.ts";
+export * from "./completeness.ts";

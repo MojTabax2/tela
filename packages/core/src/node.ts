@@ -7,7 +7,7 @@ import {
   type ConnectionType,
   type PlaceType,
 } from "./domain.ts";
-import { ISO_DATE } from "./profile.ts";
+import { displayName, ISO_DATE, NAME_PART_MAX, Social, splitName } from "./profile.ts";
 import { TRAIT_CATEGORIES, TRAIT_SENTIMENTS } from "./traits.ts";
 import { VALUE_MAX, VALUE_MIN } from "./value.ts";
 
@@ -31,12 +31,6 @@ export const Contact = z.object({
 });
 export type Contact = z.infer<typeof Contact>;
 
-export const Social = z.object({
-  platform: z.string().trim().min(1).max(30),
-  handle: z.string().trim().min(1).max(80),
-});
-export type Social = z.infer<typeof Social>;
-
 export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed"] as const;
 
 const NodeBase = z.object({
@@ -57,6 +51,9 @@ const NodeBase = z.object({
 
 export const PersonNode = NodeBase.extend({
   kind: z.literal("person"),
+  firstName: z.string().trim().min(1).max(NAME_PART_MAX),
+  /** Optional, but it's what search and matching to Tela profiles lean on. */
+  lastName: z.string().trim().max(NAME_PART_MAX).optional(),
   type: z.enum(CONNECTION_TYPES),
   subtype: z.enum(FAMILY_SUBTYPES).optional(),
   contacts: z.array(Contact).max(6).default([]),
@@ -77,6 +74,23 @@ export type PlaceNode = z.infer<typeof PlaceNode>;
 export const MapNode = z.discriminatedUnion("kind", [PersonNode, PlaceNode]);
 export type MapNode = z.infer<typeof MapNode>;
 export type MapNodeInput = z.input<typeof MapNode>;
+
+/**
+ * Reads a stored node, upgrading older shapes first: people saved before first/last
+ * names existed get them split from `name`; `name` is always the display name.
+ * Use this (not MapNode.parse) for anything read from Firestore.
+ */
+export function parseMapNode(raw: unknown): ReturnType<typeof MapNode.safeParse> {
+  if (raw && typeof raw === "object" && (raw as { kind?: unknown }).kind === "person") {
+    const d = raw as { name?: unknown; firstName?: unknown; lastName?: unknown };
+    if (typeof d.firstName !== "string" && typeof d.name === "string") {
+      raw = { ...d, ...splitName(d.name) };
+    } else if (typeof d.firstName === "string" && typeof d.name !== "string") {
+      raw = { ...d, name: displayName(d.firstName, typeof d.lastName === "string" ? d.lastName : undefined) };
+    }
+  }
+  return MapNode.safeParse(raw);
+}
 
 /* ---------- sectors: where a node sits on the map ---------- */
 

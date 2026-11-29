@@ -1,9 +1,15 @@
 import { Cloud, Cpu } from 'lucide-react'
 import type { InferenceSource } from '@tela/core'
+import { useAiInsights } from '../ai/insights.ts'
 import type { Route } from '../ai/models.ts'
 
-/** Where an AI answer was produced: ⚡ on this device, or ☁ in the cloud (redacted / grounded). */
+/**
+ * Where an AI answer was produced: on this device, or in the cloud (redacted / grounded).
+ * Rendered only when Me → "Show how Tela's AI works" is on; users otherwise never see AI plumbing.
+ */
 export function InferenceBadge({ source, route }: { source: InferenceSource | null; route: Route }) {
+  const on = useAiInsights((s) => s.on)
+  if (!on) return null
   const onDevice = source === 'on_device'
   const label = onDevice
     ? 'On-device'

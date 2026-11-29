@@ -50,7 +50,8 @@ tela/                              npm workspaces
 
 ```
 users/{uid}                         owner rw · public subset via callable only
-  name, photoURL, dob, contacts[{kind:email|phone, value, verified}], socials[{platform, handle}]
+  firstName, lastName?, name (display "first last"), dob, email, emailVerified
+  emails[] (extra), phones[], socials[{platform, handle}], city, work{company, title}, school, bio, interests[]
   fact: { text, sentiment, object, category, visible: true }   ← the one interesting fact (profile gate)
   onboarded: bool   ← rules allow true only when name, dob, ≥1 email and fact are valid
   findable: { email0: true, phone0: false, instagram: true, dob: false, ... }
@@ -58,7 +59,8 @@ users/{uid}                         owner rw · public subset via callable only
   lastNewsPullAt
 
 users/{uid}/nodes/{nodeId}          owner rw ONLY
-  kind: person|place, name, type (+subtype), value (0.5–10), newsPull: bool
+  kind: person|place, name (display), type (+subtype), value (0.5–10), newsPull: bool
+  person: firstName, lastName? (optional, but search and matching lean on it). Read via parseMapNode(), which upgrades older name-only docs
   contacts[], socials[], dob?, website?          ← "facts" used for matching
   description, traits[{text, sentiment, object, category, asOf?, until?, source?}]   ← PRIVATE, never leaves owner
                     (asOf/until: dated facts such as "lives in Florida"; source: manual | news URL | life event)
@@ -93,6 +95,8 @@ fcmTokens/{uid}
 
 **Rules principle:** a user can read and write only `users/{self}/**`, their `edges`, and their `connectionRequests`. Everything about other people comes through callables that enforce visibility.
 
+**Lighting up (packages/core `completeness.ts`):** `profileCompleteness` and `nodeCompleteness` score 0–100 with weights that favour what makes Tela work (contact details and names for matching; work, school and city for Reach), and name the single most useful missing field with a one-line reason. Shown as the gold arc around your star, the Feed nudges, the Me checklist and each card's "Charted" bar. **Soft unlocks:** `reachUnlock` opens Reach at a 60% profile and 5 people; always open in the demo world so judges are never blocked. G2's `reach` callable re-checks it server-side.
+
 **Profile gate (enforced twice):**
 - **Client:** the shell routes every signed-in session to `/onboarding` until `users/{uid}.onboarded` is true.
 - **Server:**
@@ -104,7 +108,11 @@ fcmTokens/{uid}
 
 ## 3. The hybrid AI layer: the "privacy router" (judging criterion 1)
 
-Every AI call is a **task** with a declared **data tier**. The router decides where it runs, and the UI shows a live badge (⚡ on-device / ☁ cloud) from `response.inferenceSource`. An **AI Activity** panel lists every call: task, tier, where it ran, and what was redacted.
+Every AI call is a **task** with a declared **data tier**. The router decides where it runs.
+
+**AI is invisible to users.** Suggestions simply appear, failures fall back silently (the type prior stands, a trait stays plain text), and the on-device model downloads quietly after the user's first click (`autoEnableDeviceModel`). Nothing in the normal UI mentions on-device vs cloud.
+
+**The AI view (for judges and the video):** Me → "Show how Tela's AI works" reveals a live badge (on-device / cloud · redacted / cloud · search) from `response.inferenceSource`, the on-device model card, and the **AI Activity** log (task, tier, where it ran, what was redacted; no content stored). Its default comes from the build flag `VITE_AI_INSIGHTS_DEFAULT` (`apps/web/.env.production`): **true during judging**, false afterwards. A user's own choice is stored on their device and wins.
 
 | Tier | Data | Allowed where |
 |---|---|---|

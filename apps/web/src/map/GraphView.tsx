@@ -10,6 +10,8 @@ export interface GraphViewProps {
   minValue: number
   selectedId: string | null
   sectorCounts: Record<Sector, { n: number; avg: number }>
+  /** Your profile completeness (0–100), lit around your star. */
+  profileScore?: number
   onSelect: (id: string | null) => void
   /** Change it to re-frame the sky (the "Fit" button). */
   fitKey?: number
@@ -21,7 +23,7 @@ export interface GraphViewProps {
  * The map renderer (react-force-graph-2d behind our own interface). Everything
  * Tela-specific lives in layout.ts (rings, sectors, forces) and painters.ts (the look).
  */
-export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts, onSelect, fitKey = 0, small = false, tooltip }: GraphViewProps) {
+export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts, profileScore = 0, onSelect, fitKey = 0, small = false, tooltip }: GraphViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const starsRef = useRef<HTMLCanvasElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -39,9 +41,10 @@ export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts
     dense: false,
     minValue,
     sectorCounts,
+    profileScore,
   })
   useLayoutEffect(() => {
-    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, dense: graph.nodes.length > 29 })
+    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, profileScore, dense: graph.nodes.length > 29 })
   })
   const paintersRef = useRef<ReturnType<typeof makePainters> | null>(null)
   const P = () => (paintersRef.current ??= makePainters(paintRef.current))

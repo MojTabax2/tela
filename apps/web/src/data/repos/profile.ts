@@ -1,5 +1,5 @@
-import { doc, onSnapshot, serverTimestamp, setDoc, type Firestore, type Unsubscribe } from 'firebase/firestore'
-import { OnboardingInput, ProfileDoc } from '@tela/core'
+import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, type Firestore, type Unsubscribe } from 'firebase/firestore'
+import { displayName, OnboardingInput, ProfileDetails, ProfileDoc, ProfileFact } from '@tela/core'
 
 export type { ProfileDoc }
 
@@ -36,9 +36,36 @@ export async function completeOnboarding(
     doc(db, 'users', uid),
     {
       ...data,
+      name: displayName(data.firstName, data.lastName),
       emailVerified,
       onboarded: true,
       onboardedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  )
+}
+
+/** Saves the rest of your profile (Me). The display name follows first + last. */
+export async function saveProfileDetails(
+  db: Firestore,
+  uid: string,
+  details: ProfileDetails,
+  extra: { dob?: string; fact?: ProfileFact } = {},
+): Promise<void> {
+  const data = ProfileDetails.parse(details)
+  await setDoc(
+    doc(db, 'users', uid),
+    {
+      ...data,
+      // Cleared optional fields are removed (never null), so the profile always parses.
+      lastName: data.lastName || deleteField(),
+      city: data.city || deleteField(),
+      school: data.school || deleteField(),
+      bio: data.bio || deleteField(),
+      work: data.work?.company || data.work?.title ? data.work : deleteField(),
+      ...extra,
+      name: displayName(data.firstName, data.lastName),
       updatedAt: serverTimestamp(),
     },
     { merge: true },

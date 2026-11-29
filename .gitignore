@@ -5,6 +5,8 @@ dist/
 .env
 .env.*
 !.env.example
+# Non-secret web build flags (AI insights default). Firebase keys stay in .env.production.local.
+!apps/web/.env.production
 *.log
 .firebase/
 firebase-debug.log*

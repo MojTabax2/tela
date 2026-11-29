@@ -43,8 +43,9 @@ async function resolveWorld(user: User): Promise<{ world: World; warning: string
     if (result.changed) token = await user.getIdTokenResult(true)
     return { world: worldFromClaims(token.claims), warning: null }
   } catch (error) {
+    // Quiet fallback: the real world works without the server; we retry on the next load.
     console.error('[session] could not initialize world', error)
-    return { world: 'real', warning: 'Could not reach the server. Some features may not work.' }
+    return { world: 'real', warning: null }
   }
 }
 
@@ -93,7 +94,7 @@ export function startSession(): void {
         status: 'ready',
         user,
         world: 'real',
-        warning: 'Could not reach the server. Some features may not work.',
+        warning: 'You seem to be offline. Changes will sync when you reconnect.',
       })
     }
   })

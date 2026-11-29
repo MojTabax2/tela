@@ -13,6 +13,8 @@ export interface PaintState {
   dense: boolean
   minValue: number
   sectorCounts: Record<Sector, { n: number; avg: number }>
+  /** Your profile completeness, 0–100: drawn as the gold arc that lights up around you. */
+  profileScore: number
 }
 
 const SANS = "'Inter Variable', 'Segoe UI', system-ui, sans-serif"
@@ -184,6 +186,28 @@ export function makePainters(st: PaintState) {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText('YOU', x, y + 0.5)
+      if (!opts.tile) {
+        // Your star lights up as your profile fills in.
+        const rr = r + 15
+        const lit = clamp(st.profileScore / 100)
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.arc(x, y, rr, 0, Math.PI * 2)
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(140,165,220,0.14)'
+        ctx.stroke()
+        if (lit > 0) {
+          ctx.beginPath()
+          ctx.arc(x, y, rr, -Math.PI / 2, -Math.PI / 2 + lit * Math.PI * 2)
+          ctx.lineWidth = 3
+          ctx.strokeStyle = rgba(GOLD, 0.95)
+          ctx.shadowColor = rgba(GOLD, 0.8)
+          ctx.shadowBlur = 8
+          ctx.stroke()
+          ctx.shadowBlur = 0
+        }
+        ctx.lineCap = 'butt'
+      }
     } else if (n.kind === 'place') {
       glow(ctx, x, y, r * 3.4, c, 0.25 + 0.45 * vNorm)
       poly(ctx, x, y, r, 6, Math.PI / 6)

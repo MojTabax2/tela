@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { autoEnableDeviceModel } from '../ai/deviceModel.ts'
 import { startSession, useSession } from '../data/session.ts'
 import { Splash } from '../components/Splash.tsx'
 import { MapPage } from '../pages/MapPage.tsx'
 import { MePage } from '../pages/MePage.tsx'
 import { OnboardingPage } from '../pages/OnboardingPage.tsx'
 import { Placeholder } from '../pages/Placeholder.tsx'
+import { ReachPage } from '../pages/ReachPage.tsx'
 import { SignInPage } from '../pages/SignInPage.tsx'
 import { ProfileGate } from './ProfileGate.tsx'
 import { Shell } from './Shell.tsx'
@@ -21,7 +23,7 @@ const router = createBrowserRouter([
         element: <Shell />,
         children: [
           { index: true, element: <MapPage /> },
-          { path: 'reach', element: <Placeholder title="Reach" gate="G2" /> },
+          { path: 'reach', element: <ReachPage /> },
           { path: 'news', element: <Placeholder title="News" gate="G3" /> },
           { path: 'inbox', element: <Placeholder title="Inbox" gate="G4" /> },
           { path: 'me', element: <MePage /> },
@@ -43,6 +45,8 @@ export function App() {
   useEffect(() => {
     startSession()
   }, [])
+  // Private on-device AI gets ready in the background; users never have to think about it.
+  useEffect(() => (status === 'ready' ? autoEnableDeviceModel() : undefined), [status])
 
   if (status === 'loading') return <Splash />
   if (status === 'signedOut') return <SignInPage />

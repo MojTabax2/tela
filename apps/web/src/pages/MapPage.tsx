@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Crosshair, Hexagon, UserPlus } from 'lucide-react'
-import { SECTORS, type Sector } from '@tela/core'
+import { Link } from 'react-router'
+import { Crosshair, Hexagon, Lock, UserPlus } from 'lucide-react'
+import { profileCompleteness, reachUnlock, SECTORS, type ChecklistItem, type Sector, type UnlockState } from '@tela/core'
+import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
-import { deleteNode } from '../data/repos/nodes.ts'
+import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
 import { useDb, useSession } from '../data/session.ts'
 import { ActivityPanel } from '../components/ActivityPanel.tsx'
 import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
@@ -47,6 +49,11 @@ export function MapPage() {
   }, [graph])
 
   const places = nodes.filter((n) => n.node.kind === 'place')
+  const insights = useAiInsights((s) => s.on)
+  const world = useSession((s) => s.world)
+  const profileC = profileCompleteness(profile)
+  const reach = reachUnlock(profileC.score, people.length, world === 'demo')
+  const noContact = nodes.filter((s) => s.node.kind === 'person' && s.node.contacts.length === 0)
   const selectedId = panel.mode === 'node' ? panel.id : panel.mode === 'edit' ? (panel.id ?? null) : null
   const selected = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined
   const openNode = (id: string | null) => setPanel(id ? { mode: 'node', id } : { mode: 'feed' })
@@ -62,6 +69,7 @@ export function MapPage() {
           minValue={minValue}
           selectedId={selectedId}
           sectorCounts={sectorCounts}
+          profileScore={profileC.score}
           onSelect={openNode}
           fitKey={fitKey}
           tooltip={(n) => <Tip n={n} />}
@@ -78,6 +86,9 @@ export function MapPage() {
           </div>
           <div>
             avg value <b className="text-ink-2">{avg.toFixed(1)}</b>
+          </div>
+          <div>
+            your star <b className="text-gold">{profileC.score}% lit</b>
           </div>
         </div>
 
@@ -148,14 +159,27 @@ export function MapPage() {
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {panel.mode === 'feed' && (
             <div className="space-y-5">
+              <Nudges
+                profileScore={profileC.score}
+                profileNext={profileC.next}
+                people={people.length}
+                noContact={noContact}
+                reach={reach}
+                onOpen={openNode}
+                onAddPerson={() => setPanel({ mode: 'edit', kind: 'person' })}
+              />
               <section>
                 <h2 className="hud-label mb-2">Events</h2>
                 <p className="text-[12.5px] text-ink-3">
                   Nothing new yet. News about your people waits on their stars; only very big news and birthday reminders show up here.
                 </p>
               </section>
-              <DeviceModelCard compact />
-              <ActivityPanel compact />
+              {insights && (
+                <>
+                  <DeviceModelCard compact />
+                  <ActivityPanel compact />
+                </>
+              )}
             </div>
           )}
           {panel.mode === 'node' && panel.id === 'you' && <YouCard profile={profile} />}
@@ -187,6 +211,91 @@ export function MapPage() {
           )}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** The Feed's incentives: light your star, chart your people, unlock Reach. */
+function Nudges(props: {
+  profileScore: number
+  profileNext: ChecklistItem | undefined
+  people: number
+  noContact: StoredNode[]
+  reach: UnlockState
+  onOpen: (id: string) => void
+  onAddPerson: () => void
+}) {
+  const { profileScore, profileNext, people, noContact, reach, onOpen, onAddPerson } = props
+  return (
+    <div className="space-y-3">
+      {profileNext && (
+        <section className="rounded-xl border border-gold/30 bg-gold/[0.04] p-3">
+          <div className="flex items-center justify-between">
+            <span className="hud-label">Light your star</span>
+            <span className="font-mono text-[12px] font-bold text-gold">{profileScore}%</span>
+          </div>
+          <Meter value={profileScore} />
+          <div className="mt-2 flex items-start justify-between gap-2 text-[12.5px]">
+            <span className="text-ink-2">
+              <b className="text-ink">{profileNext.label}:</b> {profileNext.why}.
+            </span>
+            <Link to="/me" className="btn btn-sm flex-none">
+              Add
+            </Link>
+          </div>
+        </section>
+      )}
+      {noContact.length > 0 && (
+        <section className="rounded-xl border border-line p-3 text-[12.5px]">
+          <span className="hud-label">Chart your people</span>
+          <p className="mt-1 text-ink-2">
+            {noContact.length === 1 ? `${noContact[0]!.node.name} has` : `${noContact.length} people have`} no email or phone yet. That's how Tela connects you when they join.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {noContact.slice(0, 4).map((s) => (
+              <button key={s.id} className="btn btn-ghost btn-sm" onClick={() => onOpen(s.id)}>
+                {s.node.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {!reach.unlocked && (
+        <section className="rounded-xl border border-line p-3 text-[12.5px]">
+          <div className="flex items-center justify-between">
+            <span className="hud-label">Unlock Reach</span>
+            <Lock size={12} className="text-ink-3" />
+          </div>
+          <p className="mt-1 text-ink-2">Find the warmest chain of introductions to anyone. Opens at:</p>
+          <UnlockRow ok={reach.profile.ok} label={`Your star ${reach.profile.need}% lit`} have={`${reach.profile.have}%`} />
+          <UnlockRow ok={reach.people.ok} label={`${reach.people.need} people on your map`} have={`${people}`} />
+          {!reach.people.ok && (
+            <button className="btn btn-sm mt-2" onClick={onAddPerson}>
+              Add a person
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Meter({ value }: { value: number }) {
+  return (
+    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
+      <div className="h-full rounded-full bg-gold shadow-[0_0_8px_rgba(255,196,90,.5)]" style={{ width: `${Math.min(100, value)}%` }} />
+    </div>
+  )
+}
+
+function UnlockRow({ ok, label, have }: { ok: boolean; label: string; have: string }) {
+  return (
+    <div className="mt-1.5 flex items-center justify-between">
+      <span className={ok ? 'text-ink' : 'text-ink-2'}>
+        {ok ? '✓ ' : '○ '}
+        {label}
+      </span>
+      <span className={`font-mono text-[11px] ${ok ? 'text-gold' : 'text-ink-3'}`}>{have}</span>
     </div>
   )
 }

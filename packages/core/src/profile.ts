@@ -3,10 +3,11 @@ import { TRAIT_CATEGORIES, TRAIT_SENTIMENTS } from "./traits.ts";
 
 /**
  * The profile gate (docs/02-product-scope.md M1): nobody enters the map until
- * name, date of birth, one email and one interesting fact are filled in.
+ * a first name, date of birth, one email and one interesting fact are filled in.
  * The Firestore rules mirror these checks (rules/firestore.template.rules).
  */
 export const NAME_MAX = 80;
+export const NAME_PART_MAX = 60;
 export const FACT_MIN = 3;
 export const FACT_MAX = 200;
 export const MIN_AGE = 13;
@@ -15,6 +16,18 @@ export const MIN_AGE = 13;
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Deliberately loose: one @, a dot in the domain, no spaces. Verification is what proves it. */
 export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** "Grace" + "Lamport" → "Grace Lamport". */
+export function displayName(firstName: string, lastName?: string | null): string {
+  return [firstName.trim(), (lastName ?? "").trim()].filter(Boolean).join(" ");
+}
+
+/** Best-effort split of a full name, for documents written before first/last existed. */
+export function splitName(name: string): { firstName: string; lastName?: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const [first = "", ...rest] = parts;
+  return rest.length ? { firstName: first, lastName: rest.join(" ") } : { firstName: first };
+}
 
 /** A real calendar date, at least MIN_AGE years ago and at most 120. */
 export function isValidDob(dob: string, today: Date = new Date()): boolean {
@@ -25,7 +38,13 @@ export function isValidDob(dob: string, today: Date = new Date()): boolean {
   return years >= MIN_AGE && years <= 120;
 }
 
-/** Your one interesting fact. Structured on-device when the model is available. */
+export const Social = z.object({
+  platform: z.string().trim().min(1).max(30),
+  handle: z.string().trim().min(1).max(80),
+});
+export type Social = z.infer<typeof Social>;
+
+/** Your one interesting fact. Structured privately by the AI layer when possible. */
 export const ProfileFact = z.object({
   text: z
     .string()
@@ -40,17 +59,40 @@ export const ProfileFact = z.object({
 });
 export type ProfileFact = z.infer<typeof ProfileFact>;
 
-/** What onboarding must collect before the map opens. */
+const firstNameField = z.string().trim().min(1, "Enter your first name").max(NAME_PART_MAX);
+const lastNameField = z.string().trim().max(NAME_PART_MAX).optional();
+
+/** What onboarding must collect before the map opens (last name optional but encouraged). */
 export const OnboardingInput = z.object({
-  name: z.string().trim().min(1, "Enter your name").max(NAME_MAX),
+  firstName: firstNameField,
+  lastName: lastNameField,
   dob: z.string().refine((v) => isValidDob(v), `Enter your real date of birth (you must be ${MIN_AGE} or older)`),
   email: z.string().trim().toLowerCase().regex(EMAIL_PATTERN, "Enter a valid email"),
   fact: ProfileFact,
 });
 export type OnboardingInput = z.infer<typeof OnboardingInput>;
 
+/** The optional rest of your profile. More filled in = easier to find, better introductions. */
+export const ProfileDetails = z.object({
+  firstName: firstNameField,
+  lastName: lastNameField,
+  /** Extra emails beyond the primary one (old school or work addresses help matching). */
+  emails: z.array(z.string().trim().toLowerCase().regex(EMAIL_PATTERN, "Enter a valid email")).max(3).default([]),
+  phones: z.array(z.string().trim().min(5).max(30)).max(3).default([]),
+  socials: z.array(Social).max(8).default([]),
+  city: z.string().trim().max(80).optional(),
+  work: z
+    .object({ company: z.string().trim().max(80).optional(), title: z.string().trim().max(80).optional() })
+    .optional(),
+  school: z.string().trim().max(100).optional(),
+  bio: z.string().trim().max(280).optional(),
+  interests: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+});
+export type ProfileDetails = z.infer<typeof ProfileDetails>;
+
 /** users/{uid} as the client reads it. Unknown fields are dropped. */
-export const ProfileDoc = z.object({
+export const ProfileDoc = ProfileDetails.partial().extend({
+  /** Display name, "first last". Kept for rules, search and older documents. */
   name: z.string().optional(),
   dob: z.string().optional(),
   email: z.string().optional(),
@@ -62,13 +104,15 @@ export const ProfileDoc = z.object({
 });
 export type ProfileDoc = z.infer<typeof ProfileDoc>;
 
+/** First and last name of a stored profile, falling back to the display name. */
+export function profileNameParts(p: ProfileDoc | null | undefined): { firstName: string; lastName?: string } {
+  if (p?.firstName) return p.lastName ? { firstName: p.firstName, lastName: p.lastName } : { firstName: p.firstName };
+  return splitName(p?.name ?? "");
+}
+
 /** True only when the stored profile passes the same checks as onboarding. */
 export function isOnboarded(profile: ProfileDoc | null | undefined): boolean {
   if (!profile?.onboarded) return false;
-  return OnboardingInput.safeParse({
-    name: profile.name,
-    dob: profile.dob,
-    email: profile.email,
-    fact: profile.fact,
-  }).success;
+  const { firstName, lastName } = profileNameParts(profile);
+  return OnboardingInput.safeParse({ firstName, lastName, dob: profile.dob, email: profile.email, fact: profile.fact }).success;
 }

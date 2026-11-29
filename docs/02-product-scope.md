@@ -13,6 +13,10 @@ Each user owns a **private, weighted map** of their relationships. Nodes are **p
 - **Profile gate:** nobody enters or explores the map until four things are filled in: **name, date of birth, one email, and one interesting fact about yourself**. Until then the app shows only onboarding (no Map, Reach, News or Inbox), and the server refuses map writes and network features too (03-architecture §2).
   - Google sign-in pre-fills the name and a verified email. A typed email counts for the gate, but it's used for matching only after a one-click verification.
   - The interesting fact becomes the first trait on your own node, structured **on-device**: the first hybrid-AI moment in the product. It's shown to confirmed connections (you can hide it), and Reach intro drafts can use it as an opener.
+- **Names:** first name required, last name optional but encouraged (search and matching lean on it), for your own profile and for every person you add.
+- **Fill in as much as possible ("lighting up"):** your star on the map has a gold arc that fills as your profile does (phone, extra emails, socials, city, work, school, bio, interests). The Me page shows a checklist with what each item is worth and why it helps. Every person's card shows how "charted" it is and the single most useful thing to add next. At least one **email or phone per person** is nudged hardest, because that's how Tela connects you when they join.
+- **Soft unlocks:** Reach opens once your star is 60% lit and 5 people are on your map (always open in Demo mode).
+- **AI is invisible:** users never see on-device vs cloud, AI errors or an activity feed. A "Show how Tela's AI works" switch on Me reveals it (default on during judging, off afterwards).
 - **Findability toggles per field** (e.g. findable by email and Instagram, but not by phone or DOB). Only findable fields enter the matching index.
 - On sign-up, Tela runs **backfill matching** (M4). Any existing user or org map that already contains "you" with ≥4 matching facts creates a **faint connection** in your inbox to approve, edit and value.
 
