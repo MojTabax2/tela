@@ -21,11 +21,16 @@ export const SmartAdd = z.object({
 export type SmartAdd = z.infer<typeof SmartAdd>
 
 /** Capitalized words and runs ("Dana Kim", "Anthropic"): masked before any cloud fallback. */
-function properNouns(text: string): string[] {
+const NOT_A_NAME = /^(I|I'm|I've|We|She|He|They|Met|My|The|A|An|At|In|On|Loves|Likes|Hates|Birthday)$/i
+
+export function properNouns(text: string): string[] {
   const out = new Set<string>()
   for (const m of text.matchAll(/\b\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)*/gu)) {
-    const w = m[0].trim()
-    if (w.length > 1 && !/^(I|I'm|I've|We|She|He|They|Met|My|The|A|An|At|In|On|Loves|Likes|Hates|Birthday)$/i.test(w)) out.add(w)
+    // "Met Dana Kim" → "Dana Kim": a leading "Met" or "My" isn't part of the name.
+    const words = m[0].trim().split(/\s+/)
+    while (words.length && NOT_A_NAME.test(words[0]!)) words.shift()
+    const w = words.join(' ')
+    if (w.length > 1 && !NOT_A_NAME.test(w)) out.add(w)
   }
   return [...out]
 }
@@ -45,7 +50,7 @@ export const smartAddTask: AiTask<{ text: string }, SmartAdd> = {
     'Use "" for anything not stated. "role": what they do ("PM at Acme"). "relation": the closest of ' +
     `${RELATIONS.join(', ')}. "closeness" 0.5-10 from the note (partner 9.5, family 8, close friend 8, friend 6, coworker 5, ` +
     'met once 2). "place": where the user knows them from. "traits": up to 6 short one-liners about them (likes, dislikes, facts), ' +
-    'without their name.',
+    'without their name. If their name is a placeholder like [P1], use [P1_FIRST] as firstName and [P1_LAST] as lastName.',
   prompt: ({ text }) => `Note: ${text}`,
   entities: ({ text }) => properNouns(text),
 }

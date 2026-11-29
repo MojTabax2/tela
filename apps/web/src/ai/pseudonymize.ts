@@ -87,7 +87,15 @@ export function pseudonymize(text: string, entities: readonly string[] = []): Ps
     text: out,
     counts,
     restore(output: string) {
-      let restored = output
+      // Models sometimes split a masked name themselves ("[P2]" → "[P2_FIRST]" "[P2_LAST]").
+      let restored = output.replace(/\[P(\d+)_(FIRST|LAST)\]/g, (token, n: string, part: string) => {
+        const known = originals.get(token)
+        if (known) return known
+        const full = originals.get(`[P${n}]`)
+        if (!full) return token
+        const words = full.split(/\s+/)
+        return part === 'FIRST' ? words[0]! : words.slice(1).join(' ') || words[0]!
+      })
       // Longest tokens first so [P1_FIRST] isn't broken by [P1].
       for (const [token, original] of [...originals].sort((a, b) => b[0].length - a[0].length)) {
         restored = restored.split(token).join(original)

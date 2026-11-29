@@ -43,3 +43,12 @@ describe('pseudonymize', () => {
     expect(p.restore('Hi [P1_FIRST], meet [P1]')).toBe('Hi Linus, meet Linus Engelbart')
   })
 })
+
+describe('restore', () => {
+  it('restores name parts the model split off a masked name itself', () => {
+    const p = pseudonymize('Met Dana Kim at the conference', ['Dana Kim'])
+    expect(p.text).toBe('Met [P1] at the conference')
+    expect(p.restore('{"firstName":"[P1_FIRST]","lastName":"[P1_LAST]"}')).toBe('{"firstName":"Dana","lastName":"Kim"}')
+    expect(p.restore('[P9_FIRST]')).toBe('[P9_FIRST]')
+  })
+})
