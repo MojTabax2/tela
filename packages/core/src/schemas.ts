@@ -215,6 +215,29 @@ export const CrushV1Response = z.object({ status: z.enum(["mutual", "unavailable
 export type CrushV1Response = z.infer<typeof CrushV1Response>;
 export const CRUSH = { maxActive: 3, changeEveryHours: 24 } as const;
 
+/**
+ * Reach ideas: up to 3 interesting people you could reach, picked fresh each day (your local
+ * date), each with how many warm intros it takes and how strong the weakest one is.
+ */
+export const ReachIdeasV1Request = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+export type ReachIdeasV1Request = z.infer<typeof ReachIdeasV1Request>;
+export const ReachIdeaV1 = z.object({
+  /** A Tela user id or "e:<entityId>": what Reach is opened with. */
+  target: z.string(),
+  name: z.string(),
+  role: z.string().optional(),
+  kind: z.enum(["person", "entity"]),
+  /** How to name them in a sentence ("the President of France"), when it isn't their name. */
+  headline: z.string().optional(),
+  hops: z.number().int(),
+  probability: z.number(),
+  /** The weakest hop's band: "strong" means every intro on the way is strong. */
+  weakest: z.enum(REACH_BANDS),
+});
+export type ReachIdeaV1 = z.infer<typeof ReachIdeaV1>;
+export const ReachIdeasV1Response = z.object({ day: z.string(), ideas: z.array(ReachIdeaV1).max(3) });
+export type ReachIdeasV1Response = z.infer<typeof ReachIdeasV1Response>;
+
 export const CALLABLES = {
   setWorld: "setWorldV1",
   enterDemo: "enterDemoV1",
@@ -227,4 +250,5 @@ export const CALLABLES = {
   qr: "qrV1",
   qrConnect: "qrConnectV1",
   crush: "crushV1",
+  reachIdeas: "reachIdeasV1",
 } as const;

@@ -211,6 +211,17 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
       await assertFails(setDoc(ref, person("Dean", { value: 6, cap: 7, crush: "mutual" })));
     });
 
+    it("keeps the partner bond (the filled heart) server-only", async () => {
+      await assertFails(setDoc(doc(as("alice"), "users/alice/nodes/love"), person("Dean", { type: "partner", bond: "partner" })));
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), "users/alice/nodes/love"), person("Dean", { type: "partner", bond: "partner" }));
+      });
+      const ref = doc(as("alice"), "users/alice/nodes/love");
+      // Editing the star keeps the bond as is; dropping or changing it is refused.
+      await assertSucceeds(setDoc(ref, person("Dean", { type: "partner", value: 9, bond: "partner" })));
+      await assertFails(setDoc(ref, person("Dean", { type: "partner", value: 9 })));
+    });
+
     it("can be deleted by an onboarded owner", async () => {
       await assertSucceeds(deleteDoc(doc(as("alice"), "users/alice/nodes/n1")));
       await assertFails(deleteDoc(doc(as("bob"), "users/alice/nodes/n1")));

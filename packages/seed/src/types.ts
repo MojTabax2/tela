@@ -32,6 +32,10 @@ export interface Entity {
   name: string
   role: string
   publicLinks: string[]
+  /** Organizations aren't offered as daily Reach ideas (people are). */
+  kind?: 'org'
+  /** How a Reach idea names them ("the President of France"); defaults to the name. */
+  headline?: string
 }
 
 /**

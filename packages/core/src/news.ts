@@ -61,6 +61,38 @@ export interface UpcomingBirthday<T> {
 export const REMINDER_DAYS = [10, 7, 5, 3] as const;
 
 /** This device's calendar date as a UTC-midnight Date (birthdays are compared by calendar day). */
+/** What to do about someone's very big news: a note to draft, and gift or gesture ideas. */
+export interface NewsSteps {
+  tone: "good" | "sad";
+  /** "Draft a congratulations note" */
+  note: string;
+  /** "Engagement gift ideas", and the occasion the ideas are for. */
+  gift: { label: string; occasion: string };
+}
+
+const OCCASIONS: ReadonlyArray<readonly [RegExp, string, string]> = [
+  [/\bengag(ed|ement)\b/, "Engagement", "engagement"],
+  [/\b(married|wedding|newlyweds?)\b/, "Wedding", "wedding"],
+  [/\b(baby|newborn|born|birth of|expecting|pregnan)/, "New-baby", "new baby"],
+  [/\bgraduat/, "Graduation", "graduation"],
+  [/\bretir/, "Retirement", "retirement"],
+  [/\b(moved|moving|relocat\w*|new (home|house|place)|bought a (house|home))\b/, "Housewarming", "housewarming"],
+  [/\b(open(ed|ing|s)?|launch(ed|es|ing)?|found(ed|s|ing)|bakery|restaurant|her own|his own|their own)\b/, "Opening-day", "opening or launch"],
+  [/\b(promot\w*|new (job|role)|joins|joined|hired|named|appointed|starts? as)\b/, "New-job", "new job"],
+  [/\b(award|won|wins|prize|honou?red|medal)\b/, "Celebration", "award"],
+];
+
+/** Next steps for very big news (null for anything smaller). */
+export function newsSteps(item: { headline: string; summary?: string | undefined; major: boolean }): NewsSteps | null {
+  if (!item.major) return null;
+  const t = `${item.headline} ${item.summary ?? ""}`.toLowerCase();
+  if (/\b(died|dies|passed away|passing of|funeral|in memoriam|lost (his|her|their) (mother|father|mom|dad|wife|husband|partner|son|daughter))\b/.test(t)) {
+    return { tone: "sad", note: "Draft a condolence note", gift: { label: "Ways to show you care", occasion: "condolences (a kind gesture, not a gift)" } };
+  }
+  const hit = OCCASIONS.find(([re]) => re.test(t));
+  return { tone: "good", note: "Draft a congratulations note", gift: { label: `${hit?.[1] ?? "Celebration"} gift ideas`, occasion: hit?.[2] ?? "celebration" } };
+}
+
 export function localToday(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 }

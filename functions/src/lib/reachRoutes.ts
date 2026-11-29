@@ -8,9 +8,9 @@ import { dbFor } from "./world.ts";
  * names for everyone on them. Only bands for other people's hops; your own first-hop
  * rating is yours. Shared by Reach and by profile views ("how you're connected").
  */
-export async function computeReach(world: World, uid: string, target: string, top: number): Promise<ReachV1Response> {
+/** The routing graph as `uid` sees it: the cached world + your own latest links (+ how the demo template rates you). */
+export async function reachAdjacency(world: World, uid: string): Promise<Adjacency> {
   const db = dbFor(world);
-  // Graph: cached world + your own latest links (+ how the demo template rates you).
   const cached = await loadAdjacency(world);
   const adjacency: Adjacency = { ...cached, [uid]: toEdges((await db.doc(`adj/${uid}`).get()).get("out")) };
   if (world === "demo") {
@@ -19,6 +19,12 @@ export async function computeReach(world: World, uid: string, target: string, to
       adjacency[from] = { ...adjacency[from], [uid]: { r } }; // copy: never mutate the cache
     }
   }
+  return adjacency;
+}
+
+export async function computeReach(world: World, uid: string, target: string, top: number): Promise<ReachV1Response> {
+  const db = dbFor(world);
+  const adjacency = await reachAdjacency(world, uid);
 
   const started = performance.now();
   const result = findRoutes(graphFromAdjacency(adjacency), uid, target, { top });

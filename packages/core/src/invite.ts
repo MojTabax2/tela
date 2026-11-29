@@ -11,8 +11,8 @@ export interface InviteChannel {
   href: string;
   /** The link carries the message itself; otherwise copy it to the clipboard first. */
   prefilled: boolean;
-  /** Email and SMS reach the address itself; socials open a page on another site. */
-  kind: "email" | "sms" | "whatsapp" | "social";
+  /** Email, SMS and calls reach the address itself; socials open a page on another site. */
+  kind: "email" | "sms" | "whatsapp" | "social" | "call";
 }
 
 export interface InviteInput {
@@ -52,16 +52,31 @@ const SOCIAL_URL: Record<string, (h: string) => string> = {
   tiktok: (h) => `https://www.tiktok.com/@${h}`,
 };
 
-export function inviteChannels(i: InviteInput): InviteChannel[] {
-  const { subject, body } = inviteMessage(i);
+export interface MessageInput {
+  emails?: readonly string[];
+  /** E.164 numbers. */
+  phones?: readonly string[];
+  socials?: ReadonlyArray<{ platform: string; handle: string }>;
+  subject?: string;
+  /** The message, prefilled where the channel allows it; omit for plain contact links. */
+  body?: string;
+  /** Add a "Call" link per phone number. */
+  call?: boolean;
+}
+
+/** Every way to reach someone from their contact details: email, call, text, WhatsApp, socials. */
+export function messageChannels(i: MessageInput): InviteChannel[] {
   const out: InviteChannel[] = [];
+  const body = i.body?.trim() || undefined;
   for (const e of i.emails ?? []) {
-    out.push({ id: `email:${e}`, label: `Email ${e}`, href: `mailto:${e}?subject=${enc(subject)}&body=${enc(body)}`, prefilled: true, kind: "email" });
+    const q = [i.subject ? `subject=${enc(i.subject)}` : "", body ? `body=${enc(body)}` : ""].filter(Boolean).join("&");
+    out.push({ id: `email:${e}`, label: `Email ${e}`, href: `mailto:${e}${q ? `?${q}` : ""}`, prefilled: !!body, kind: "email" });
   }
   for (const p of i.phones ?? []) {
+    if (i.call) out.push({ id: `call:${p}`, label: `Call ${formatPhone(p)}`, href: `tel:${p}`, prefilled: false, kind: "call" });
     // "?&body=" works on both iOS and Android.
-    out.push({ id: `sms:${p}`, label: `Text ${formatPhone(p)}`, href: `sms:${p}?&body=${enc(body)}`, prefilled: true, kind: "sms" });
-    out.push({ id: `wa:${p}`, label: `WhatsApp ${formatPhone(p)}`, href: `https://wa.me/${p.replace(/\D/g, "")}?text=${enc(body)}`, prefilled: true, kind: "whatsapp" });
+    out.push({ id: `sms:${p}`, label: `Text ${formatPhone(p)}`, href: `sms:${p}${body ? `?&body=${enc(body)}` : ""}`, prefilled: !!body, kind: "sms" });
+    out.push({ id: `wa:${p}`, label: `WhatsApp ${formatPhone(p)}`, href: `https://wa.me/${p.replace(/\D/g, "")}${body ? `?text=${enc(body)}` : ""}`, prefilled: !!body, kind: "whatsapp" });
   }
   for (const s of i.socials ?? []) {
     const make = SOCIAL_URL[s.platform.trim().toLowerCase()];
@@ -70,4 +85,9 @@ export function inviteChannels(i: InviteInput): InviteChannel[] {
     out.push({ id: `social:${s.platform}:${s.handle}`, label: `${s.platform} @${s.handle.replace(/^@/, "")}`, href: make(h), prefilled: false, kind: "social" });
   }
   return out;
+}
+
+export function inviteChannels(i: InviteInput): InviteChannel[] {
+  const { subject, body } = inviteMessage(i);
+  return messageChannels({ ...i, subject, body });
 }

@@ -224,6 +224,8 @@ Callable `setCrush(targetUid)` (target must be a linked Tela user). It's stored 
 
 Rate limit: 3 active crushes, changes at most once a day, so nobody can use it to probe relationship status.
 
+**Partner heart (Nov 29).** The filled heart on a partner's star needs both sides: Functions (the node-write trigger, `lib/bond.ts`) set the server-only `bond: "partner"` on both stars when each has marked the other Partner on a confirmed link, and remove it when either side changes. Partner on your side only shows the ring without a heart. In the demo world, a synthetic person who has a crush on you says yes.
+
 ## 10. Reach (see 04)
 
 Callable `reach(targetId, purpose?)` → loads `adj` into memory (cached), runs reverse hop-limited Bellman–Ford, returns the top 3 routes by first ask + the direct route + overall %. Bands only for other people's hops. Rate-limited to 30/hour. Target search covers Tela users (findable name/photo), **public entities** (e.g. Sergey Brin in the demo), and, for other non-users, shadow clusters the requester can already identify (≥ 4 facts, same rule as search-to-add).
@@ -253,3 +255,7 @@ Full design in **`07-demo-world.md`**. In short:
 | 10 | **CI/CD**: GitHub Actions (typecheck, lint, test), Hosting preview channels per PR | Team scale | Post-hackathon if short on time |
 | 11 | **Observability**: structured logs with requestId + world, Reach latency and graph-size metrics, AI telemetry (counts by tier and source, never content) | Operate real users safely | Minimal now |
 | 12 | **Performance budgets**: Reach < 300 ms p95 at demo scale; map interactive < 2 s with 1k nodes; client loads the graph lazily by depth, never the whole network | Keeps it usable as it grows | Checked at gates |
+
+## Reach ideas (Nov 29)
+
+`reachIdeasV1({ day })`: up to three interesting people beyond your map, picked fresh each day (seeded by your uid and local date): public figures (entities not marked `kind: "org"`) and people with real pull (at least two people rate their gravity, averaging ≥ 7.5). For each, the best route (top 1, two or more intros); the map shows "You have a strong connection to the VP of Research at Riverbend AI" or "Kevin Bacon is 6 strong intros away" and opens Reach with that route lit (`/reach?to=<target>`). Same privacy as Reach: the number of intros and the weakest band, never anyone's ratings. Real world: only once Reach is unlocked.

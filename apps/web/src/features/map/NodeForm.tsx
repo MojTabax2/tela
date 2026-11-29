@@ -333,6 +333,7 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel, o
       // Set by Functions after a declined request; kept as is (rules refuse any change).
       ...(cap != null ? { cap } : {}),
       ...(e?.crush ? { crush: e.crush } : {}),
+      ...(e?.bond ? { bond: e.bond } : {}),
       valueReason: valueReason || undefined,
       gravity: gravity != null ? normalizeValue(gravity) : undefined,
       gravityReason: gravity != null ? gravityReason || undefined : undefined,

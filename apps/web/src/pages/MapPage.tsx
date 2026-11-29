@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ChevronRight, Crosshair, Hexagon, Lock, Search, UserPlus, X } from 'lucide-react'
 import { isPostLive, profileCompleteness, reachUnlock, warmUpCandidates, type ChecklistItem, type UnlockState } from '@tela/core'
+import { ReachIdeas } from '../features/reach/ReachIdeas.tsx'
 import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
 import { markNewsRead, setSuggestion, type StoredNews } from '../data/repos/news.ts'
@@ -26,7 +27,7 @@ import { BigNewsList } from '../features/news/Events.tsx'
 import { bigNews } from '../features/news/select.ts'
 import { Timeline } from '../features/news/Timeline.tsx'
 import { GraphView } from '../map/GraphView.tsx'
-import { buildGraph, mapAverages, sectorStats, setSpread, SPREAD_RANGE, withExpansions, withRoutes, type Expansion, type GNode } from '../map/layout.ts'
+import { buildGraph, mapAverages, sectorAt, sectorStats, setSpread, spotlight, SPREAD_RANGE, withExpansions, withRoutes, type Expansion, type GNode, type Spot } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
 import { GRAVITY_GRADIENT, SECTOR_STYLE, VALUE_GRADIENT } from '../map/theme.ts'
 
@@ -61,7 +62,7 @@ function Legend({ mode }: { mode: ColorMode }) {
       )}
       {mode !== 'closeness' && (
         <div className="flex items-center gap-2">
-          Gravity {bar(GRAVITY_GRADIENT)} bigger & bluer = more pull · grey = not rated
+          Gravity {bar(GRAVITY_GRADIENT)} bigger & bluer = more pull · silver = not rated
         </div>
       )}
     </div>
@@ -165,12 +166,24 @@ export function MapPage() {
       return [...prev.slice(0, level), { parentId, uid, data }]
     })
   }
-  // Esc or a double click on empty sky: out of deep connections (and a lit path or request preview).
+  // Spotlight: double click a sector (or a place) and it, plus everything tied to it, stays lit.
+  const [spot, setSpot] = useState<Spot | null>(null)
+  const spotIds = useMemo(() => (spot ? spotlight(graph, spot) : null), [graph, spot])
+  const spotName = spot ? (spot.kind === 'sector' ? SECTOR_STYLE[spot.sector].label : (nodes.find((x) => x.id === spot.id)?.node.name ?? 'Place')) : ''
+
+  // Esc or a double click on empty sky: out of deep connections (and a lit path, a spotlight or a request preview).
   const leaveDeep = useCallback(() => {
     setExpansions([])
     setPathIds(null)
+    setSpot(null)
     setPanel((p) => (p.mode === 'request' ? { mode: 'feed' } : p))
   }, [])
+  const deep = expansions.length > 0 || !!pathIds || !!spot || panel.mode === 'request'
+  const onSkyDoubleClick = (at: { x: number; y: number }) => {
+    if (deep) return leaveDeep()
+    const sector = sectorAt(at.x, at.y)
+    if (sector) setSpot({ kind: 'sector', sector })
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) leaveDeep()
@@ -193,6 +206,7 @@ export function MapPage() {
   const [fitKey, setFitKey] = useState(0)
 
   const people = graph.nodes.filter((n) => n.kind === 'person')
+  const litCount = people.filter((n) => n.value >= minValue).length
   const placeCount = graph.nodes.filter((n) => n.kind === 'place').length
   const averages = useMemo(() => mapAverages(graph), [graph])
   const sectorCounts = useMemo(() => sectorStats(graph), [graph])
@@ -211,9 +225,17 @@ export function MapPage() {
     setPathIds(null)
     setPanel(id ? { mode: 'node', id } : { mode: 'feed' })
   }
-  // Double click: open their connections (people on Tela, up to 3 links from you).
+  // Double click: a place spotlights everyone tied to it; a person on Tela opens their
+  // connections (up to 3 links from you).
   const openDeep = (id: string) => {
     setPanel({ mode: 'node', id })
+    if (expanded.graph.nodes.find((x) => x.id === id)?.kind === 'place') {
+      setExpansions([])
+      setPathIds(null)
+      setSpot({ kind: 'place', id })
+      return
+    }
+    setSpot(null)
     if (id.startsWith('x:')) {
       const o = otherOf(id)
       if (o && o.depth < 3) void expand(id, o.person.uid).catch(() => undefined)
@@ -242,7 +264,8 @@ export function MapPage() {
           graph={reachPaint ? routed2.graph : expanded.graph}
           reach={reachPaint}
           fitIds={reachPaint ? routed2.chains[0] : expansions.length ? expanded.fit : (pathIds ?? undefined)}
-          focusIds={reachPaint ? undefined : (focusIds ?? pathIds ?? undefined)}
+          focusIds={reachPaint ? undefined : (focusIds ?? pathIds ?? spotIds ?? undefined)}
+          sectorFocus={!reachPaint && !focusIds && !pathIds && spot?.kind === 'sector' ? spot.sector : null}
           colorMode={colorMode}
           minValue={minValue}
           selectedId={selectedId}
@@ -250,7 +273,7 @@ export function MapPage() {
           profileScore={profileC.score}
           onSelect={openNode}
           onOpen={openDeep}
-          onSkyDoubleClick={leaveDeep}
+          onSkyDoubleClick={onSkyDoubleClick}
           fitKey={fitKey}
           tooltip={(n) => <Tip n={n} />}
         />
@@ -278,7 +301,20 @@ export function MapPage() {
           <div>
             your star <b className="text-gold">{profileC.score}% lit</b>
           </div>
+          {reach.unlocked && !deep && <ReachIdeas />}
         </div>
+
+        {spot && !expansions.length && (
+          <div className="absolute top-[118px] left-5 z-[5] flex items-center gap-2 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
+            <span style={{ color: spot.kind === 'sector' ? SECTOR_STYLE[spot.sector].color : undefined }} className={spot.kind === 'place' ? 'text-gold' : ''}>
+              {spotName}
+            </span>
+            <span className="text-ink-3">· {Math.max(0, (spotIds?.length ?? 1) - 1)} lit · Esc to show all</span>
+            <button className="rounded-full p-1 text-ink-3 hover:bg-white/10 hover:text-ink" onClick={() => setSpot(null)} aria-label="Show everyone">
+              <X size={12} />
+            </button>
+          </div>
+        )}
 
         {expansions.length > 0 && (
           <div className="absolute top-[118px] left-5 z-[5] flex items-center gap-1 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
@@ -326,7 +362,12 @@ export function MapPage() {
           <label className="mt-1.5 flex items-center gap-2">
             Dim below
             <input type="range" className="value-range w-28" min={0} max={9} step={0.5} value={minValue} onChange={(e) => setMinValue(Number(e.target.value))} aria-label="Dim stars below this value" />
-            <b className="w-6 text-ink-2">{minValue ? minValue.toFixed(1) : 'off'}</b>
+            <b className="text-ink-2">{minValue ? minValue.toFixed(1) : 'off'}</b>
+            {minValue > 0 && (
+              <span className="text-ink-3">
+                · <b className="text-gold">{litCount}</b> of {people.length} lit
+              </span>
+            )}
           </label>
           <label className="mt-1 flex items-center gap-2" title="Stretch the sky so busy maps get room">
             Spread

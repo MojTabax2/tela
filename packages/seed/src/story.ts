@@ -109,8 +109,12 @@ export const CAST: readonly CastMember[] = [
 
 export const ENTITIES: Readonly<Record<string, Entity>> = {
   'sergey-brin': { name: 'Sergey Brin', role: 'Co-founder, Google', publicLinks: ['https://en.wikipedia.org/wiki/Sergey_Brin'] },
-  google: { name: 'Google', role: 'Technology company', publicLinks: ['https://about.google'] },
-  stanford: { name: 'Stanford University', role: 'University', publicLinks: ['https://www.stanford.edu'] },
+  google: { name: 'Google', role: 'Technology company', publicLinks: ['https://about.google'], kind: 'org' },
+  stanford: { name: 'Stanford University', role: 'University', publicLinks: ['https://www.stanford.edu'], kind: 'org' },
+  // A nod to "six degrees of Kevin Bacon": six strong, warm introductions away (EXTRA_EDGES).
+  'kevin-bacon': { name: 'Kevin Bacon', role: 'Actor', publicLinks: ['https://en.wikipedia.org/wiki/Kevin_Bacon'] },
+  // The office, not the officeholder.
+  'president-of-france': { name: 'President of France', role: 'Head of state, French Republic', publicLinks: ['https://www.elysee.fr'], headline: 'the President of France' },
 }
 
 /** A planted relationship between two synthetic users: a→b rated rAB, b→a rated rBA (omit for one-sided). */
@@ -157,6 +161,41 @@ export const STORY_ENTITY_EDGES: ReadonlyArray<{ from: string; entity: string; r
   { from: 'demo-dennis-shannon', entity: 'sergey-brin', r: 9, type: 'close_friend', g: 10 },
   { from: 'demo-barbara-thompson', entity: 'sergey-brin', r: 8, type: 'coworker', g: 10 },
   { from: 'demo-judea-minsky', entity: 'sergey-brin', r: 6, type: 'acquaintance', g: 10 },
+]
+
+/**
+ * Added after the world is generated (so the random world and the Sergey story don't move).
+ * Each chain hangs off one person you know and leads nowhere else, so it can't shortcut
+ * any other route: Kevin Bacon's six degrees through Frances, and a research VP through Ada.
+ */
+export const EXTRA_CAST: readonly CastMember[] = [
+  cast('demo-rosa-escoffier', 'Rosa', 'Escoffier', 'Owner', 'Golden Hour Catering', 'Los Angeles, CA', ['baking', 'farmers markets', 'old movies'],
+    'Has fed the crews of forty feature films', 'Caters film sets across LA. Went to pastry school with Frances.', 'Film-set caterer, Golden Hour Catering'),
+  cast('demo-orson-varda', 'Orson', 'Varda', 'Location manager', 'Paper Lantern Pictures', 'Los Angeles, CA', ['photography', 'hiking', 'film scores'],
+    'Has scouted locations on five continents', 'Location manager. Knows every rooftop in Los Angeles.'),
+  cast('demo-agnes-kubrick', 'Agnes', 'Kubrick', 'Casting director', 'Kubrick Casting', 'Los Angeles, CA', ['theater', 'tennis', 'espresso'],
+    'Cast her first feature at 23', 'Casting director for film and television.'),
+  cast('demo-sidney-truffaut', 'Sidney', 'Truffaut', 'Film producer', 'Paper Lantern Pictures', 'Los Angeles, CA', ['jazz', 'vintage cars', 'screenwriting'],
+    'Has produced three films with the same lead actor', 'Independent film producer.'),
+  cast('demo-irene-rumelhart', 'Irene', 'Rumelhart', 'VP of Research', 'Riverbend AI', 'San Francisco, CA', ['climbing', 'cello', 'reinforcement learning'],
+    'Wrote her first neural network in high school', 'VP of Research at Riverbend AI. Climbs with Ada most weekends.'),
+]
+
+/** Ties for EXTRA_CAST (exact ratings, both ways): every hop strong. */
+export const EXTRA_EDGES: readonly StoryEdge[] = [
+  // You -> Frances -> Rosa -> Orson -> Agnes -> Sidney -> Kevin Bacon
+  { a: 'demo-frances-kernighan', b: 'demo-rosa-escoffier', rAB: 8.5, rBA: 8.5, typeAB: 'close_friend', typeBA: 'close_friend' },
+  { a: 'demo-rosa-escoffier', b: 'demo-orson-varda', rAB: 8, rBA: 8, typeAB: 'friend', typeBA: 'friend' },
+  { a: 'demo-orson-varda', b: 'demo-agnes-kubrick', rAB: 8, rBA: 8, typeAB: 'coworker', typeBA: 'coworker', gAB: 7 },
+  { a: 'demo-agnes-kubrick', b: 'demo-sidney-truffaut', rAB: 8.5, rBA: 8, typeAB: 'business_partner', typeBA: 'business_partner', gAB: 8 },
+  // You -> Ada -> Irene
+  { a: 'demo-family-ada', b: 'demo-irene-rumelhart', rAB: 8.5, rBA: 8.5, typeAB: 'close_friend', typeBA: 'close_friend', gAB: 9 },
+]
+
+/** Public figures' raters added with EXTRA_CAST (entities rate nobody, so these never shortcut). */
+export const EXTRA_ENTITY_EDGES: ReadonlyArray<{ from: string; entity: string; r: number; type: ConnectionType; g?: number }> = [
+  { from: 'demo-sidney-truffaut', entity: 'kevin-bacon', r: 9, type: 'close_friend', g: 9.5 },
+  { from: 'demo-whitfield-allen', entity: 'president-of-france', r: 6.5, type: 'acquaintance', g: 10 },
 ]
 
 /** Story people whose non-story ties must stay far from you (Sergey's raters). */

@@ -86,8 +86,8 @@ export function gravityRgb(v: number): Rgb {
 export const GRAVITY_GRADIENT =
   'linear-gradient(90deg, #363a5c, #454a78 16%, #6a5fd0 37%, #7d8cf5 58%, #5fc8f0 74%, #9fe6ff 89%, #f0fbff)'
 
-/** Unrated gravity: a neutral grey, so you can see who you haven't rated yet. */
-export const UNRATED: Rgb = [96, 104, 124]
+/** Unrated gravity: a soft silver (with a dashed halo), so unrated stars stay bright but read as unrated. */
+export const UNRATED: Rgb = [176, 188, 212]
 
 export function valueWord(v: number): string {
   return v >= 8 ? 'inner circle' : v >= 6 ? 'close' : v >= 4 ? 'in touch' : 'loose tie'

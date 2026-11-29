@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Copy, Lock, Search } from 'lucide-react'
 import { collection, getDocs } from 'firebase/firestore'
 import { CONNECTION_LABELS, profileCompleteness, profileNameParts, reachUnlock, type ReachV1Response } from '@tela/core'
@@ -43,7 +43,10 @@ function ReachConsole() {
   const [result, setResult] = useState<ReachV1Response | null>(null)
   const [routeIdx, setRouteIdx] = useState(0)
   const [start, setStart] = useState(0)
-  const [loading, setLoading] = useState(false)
+  // /reach?to=<target>: opened from a Reach idea on the map; that route lights up right away.
+  const [params] = useSearchParams()
+  const [auto] = useState(() => params.get('to'))
+  const [loading, setLoading] = useState(!!auto)
   const [error, setError] = useState<string | null>(null)
   const [why, setWhy] = useState('')
   const [draft, setDraft] = useState<AiResult<string> | null>(null)
@@ -56,6 +59,24 @@ function ReachConsole() {
       .then((snap) => setTargets(snap.docs.map((d) => ({ id: `e:${d.id}`, name: String(d.get('name') ?? d.id), role: d.get('role') as string | undefined }))))
       .catch(() => setTargets([]))
   }, [db])
+
+  useEffect(() => {
+    if (!auto) return
+    let live = true
+    callReach({ target: auto })
+      .then((res) => {
+        if (!live) return
+        setResult(res)
+        setQuery(res.target.name)
+        setRouteIdx(0)
+        setStart(performance.now())
+      })
+      .catch((err: unknown) => live && setError(err instanceof Error ? err.message.replace(/^.*?:\s*/, '') : String(err)))
+      .finally(() => live && setLoading(false))
+    return () => {
+      live = false
+    }
+  }, [auto])
 
   const base = useMemo(() => buildGraph(nodes, 'reach'), [nodes])
   const { graph, chains } = useMemo(() => withRoutes(base, result), [base, result])
@@ -71,6 +92,7 @@ function ReachConsole() {
     try {
       const res = await callReach({ target: target.id })
       setResult(res)
+      setQuery(res.target.name)
       setRouteIdx(0)
       setStart(performance.now())
     } catch (err) {

@@ -13,6 +13,7 @@ setGlobalOptions({
 export { setWorldV1 } from "./api/setWorld.ts";
 export { enterDemoV1 } from "./api/enterDemo.ts";
 export { reachV1 } from "./api/reach.ts";
+export { reachIdeasV1 } from "./api/reachIdeas.ts";
 
 // Projections (server-only data derived from user writes). One trigger per world database.
 export { adjOnNodeWriteDemo, adjOnNodeWriteReal } from "./triggers/adj.ts";

@@ -52,6 +52,11 @@ const NodeBase = z.object({
    * your own star (owner-only), so the map can show it to you; nobody else ever sees it.
    */
   crush: z.enum(["secret", "mutual"]).optional(),
+  /**
+   * "partner" when you've both marked each other Partner on Tela (the filled heart). Written only
+   * by Functions, from both sides' stars; a one-sided Partner gets the ring without the heart.
+   */
+  bond: z.literal("partner").optional(),
   publicEntityId: z.string().optional(),
   hidden: z.boolean().default(false),
   source: z.enum(NODE_SOURCES).default("manual"),

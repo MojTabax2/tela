@@ -4,6 +4,7 @@ import type { Change, DocumentSnapshot } from "firebase-functions/v2/firestore";
 import { DATABASE_ID, matchVerdict, parseMapNode, type PersonNode, type World } from "@tela/core";
 import { DEMO_WORLD } from "../config.ts";
 import { adjChange } from "../lib/adj.ts";
+import { syncBond } from "../lib/bond.ts";
 import { lookup, nodeFacts, profileFacts, reindex, sameFacts } from "../lib/identity.ts";
 import { dbFor } from "../lib/world.ts";
 
@@ -83,11 +84,19 @@ async function matchNode(event: NodeEvent): Promise<void> {
   }
 }
 
+/** Both marked each other Partner: the filled heart on both stars. */
+function bond(world: World, event: NodeEvent): Promise<void> {
+  const before = event.data?.before.exists ? event.data.before.data() : undefined;
+  const after = event.data?.after.exists ? event.data.after.data() : undefined;
+  return syncBond(world, event.params.uid, event.params.nodeId, before, after);
+}
+
 export const adjOnNodeWriteReal = onDocumentWritten(
   { document: NODE_PATH, database: DATABASE_ID.real },
   async (event) => {
     await project("real", event);
     await matchNode(event);
+    await bond("real", event);
   },
 );
 
@@ -96,5 +105,6 @@ export const adjOnNodeWriteDemo = onDocumentWritten(
   async (event) => {
     if (!DEMO_WORLD.value()) return;
     await project("demo", event);
+    await bond("demo", event);
   },
 );

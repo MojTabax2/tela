@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { StoredNews } from '../../data/repos/news.ts'
 import { Birthdays } from '../news/Events.tsx'
 import { LinkActions } from './LinkActions.tsx'
+import { ContactBar } from './ContactBar.tsx'
 import { CrushToggle } from '../people/CrushToggle.tsx'
 import { LinkedInAnchor } from '../linkedin/LinkedInAnchor.tsx'
 import { useProfile } from '../../data/profiles.ts'
@@ -15,6 +16,20 @@ import type { GNode } from '../../map/layout.ts'
 import { SECTOR_STYLE } from '../../map/theme.ts'
 import { relationLabel } from './labels.ts'
 import { Medal, SentimentTag, ValueBar, ValueReadout } from './parts.tsx'
+
+/** "April 18 · in 140 days · turns 66" */
+function birthdayText(dob: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob)
+  if (!m) return dob
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  let next = new Date(today.getFullYear(), mo - 1, d)
+  if (next < today) next = new Date(today.getFullYear() + 1, mo - 1, d)
+  const days = Math.round((next.getTime() - today.getTime()) / 86_400_000)
+  const when = next.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
+  return `${when} · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}${y > 1900 ? ` · turns ${next.getFullYear() - y}` : ''}`
+}
 
 /** YYYY-MM-DD → MM/DD/YYYY, as in "lives in Florida as of 11/28/2026". */
 const usDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : iso)
@@ -73,6 +88,7 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
           </div>
         </div>
       </div>
+      {n.kind === 'person' && <ContactBar node={n} />}
 
       <div className="mt-4 grid grid-cols-2 gap-4">
         <div>
@@ -100,6 +116,16 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
 
       <Charted completeness={completeness} onEdit={onEdit} />
       {n.kind === 'person' && n.linkStatus === 'confirmed' && n.linkedUid && n.type !== 'family' && <CrushToggle key={s.id} nodeId={s.id} first={n.firstName} />}
+      {n.kind === 'person' && n.type === 'partner' && (
+        <p className="mt-2 text-[12px] text-ink-2">
+          <span className="text-[#ff6fb5]">{n.bond ? '♥' : '♡'}</span>{' '}
+          {n.bond
+            ? `You've both marked each other Partner.`
+            : n.linkStatus === 'confirmed'
+              ? `The heart fills in when ${n.name.split(' ')[0]} marks you as Partner too.`
+              : 'The heart fills in once you’re both on Tela and mark each other Partner.'}
+        </p>
+      )}
       {!isWorkplace && !n.publicEntityId && !(n.kind === 'place' && n.type === 'linkedin') && (
         <LinkActions
           stored={s}
@@ -166,12 +192,12 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
           {n.kind === 'person' &&
             n.contacts.map((c) => (
               <Row key={c.value} k={c.kind === 'email' ? 'Email' : 'Phone'}>
-                <span className="inline-flex items-center gap-1.5">
+                <a className="inline-flex items-center gap-1.5 hover:text-gold" href={c.kind === 'email' ? `mailto:${c.value}` : `tel:${c.value}`}>
                   {c.kind === 'email' ? <Mail size={12} /> : <Phone size={12} />} {c.kind === 'phone' ? formatPhone(c.value) : c.value}
-                </span>
+                </a>
               </Row>
             ))}
-          {n.kind === 'person' && n.dob && <Row k="Birthday">{n.dob}</Row>}
+          {n.kind === 'person' && n.dob && <Row k="Birthday">{birthdayText(n.dob)}</Row>}
           {n.socials.map((so) => (
             <Row key={`${so.platform}:${so.handle}`} k={so.platform}>
               {so.handle}

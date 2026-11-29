@@ -19,6 +19,8 @@ import {
   type RespondV1Request,
   EnterDemoV1Response,
   ReachV1Response,
+  ReachIdeasV1Response,
+  type ReachIdeasV1Request,
   SetWorldV1Response,
   type EnterDemoV1Request,
   type ReachV1Request,
@@ -84,4 +86,10 @@ export async function callQrConnect(request: QrConnectV1Request): Promise<QrConn
 export async function callCrush(request: CrushV1Request): Promise<CrushV1Response> {
   const fn = httpsCallable<CrushV1Request, unknown>(functions, CALLABLES.crush)
   return CrushV1Response.parse((await fn(request)).data)
+}
+
+export async function callReachIdeas(request: ReachIdeasV1Request): Promise<ReachIdeasV1Response> {
+  const fn = httpsCallable<ReachIdeasV1Request, unknown>(functions, CALLABLES.reachIdeas, { timeout: 30_000 })
+  const result = await fn(request)
+  return ReachIdeasV1Response.parse(result.data)
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import type { StoredNews } from '../../data/repos/news.ts'
+import { newsSteps } from '@tela/core'
 import { DraftNote } from './Events.tsx'
+import { NextSteps } from './NextSteps.tsx'
 
 const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 /** MM/DD/YYYY, as in "lives in Florida as of 11/28/2026". */
@@ -70,7 +72,7 @@ export function NewsCard({
         </div>
       )}
       {n.searchHtml && <SearchSuggestions html={n.searchHtml} />}
-      <DraftNote news={news} />
+      {newsSteps(n) ? <NextSteps news={news} /> : <DraftNote news={news} />}
 
       {n.suggestedTrait && n.suggestion === 'pending' && (
         <div className="mt-3 rounded-xl border border-gold/40 bg-gold/[0.06] p-3">

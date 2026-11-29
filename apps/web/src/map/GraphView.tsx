@@ -21,8 +21,10 @@ export interface GraphViewProps {
   onSelect: (id: string | null) => void
   /** Double click on a star. */
   onOpen?: (id: string) => void
-  /** Double click on empty sky. */
-  onSkyDoubleClick?: () => void
+  /** Double click on empty sky, with the point in graph coordinates (which sector it's in). */
+  onSkyDoubleClick?: (at: { x: number; y: number }) => void
+  /** Spotlit sector (its wedge stays bright). */
+  sectorFocus?: Sector | null
   /** Change it to re-frame the sky (the "Fit" button). */
   fitKey?: number
   small?: boolean
@@ -48,6 +50,7 @@ export function GraphView({
   onSelect,
   onOpen,
   onSkyDoubleClick,
+  sectorFocus = null,
   fitKey = 0,
   small = false,
   tooltip,
@@ -76,7 +79,18 @@ export function GraphView({
     reach,
   })
   useLayoutEffect(() => {
-    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, profileScore, reach, focus: focusIds?.length ? new Set(focusIds) : null, dense: graph.nodes.length > 29 })
+    Object.assign(paintRef.current, {
+      colorMode,
+      selectedId,
+      small,
+      minValue,
+      sectorCounts,
+      profileScore,
+      reach,
+      focus: focusIds?.length ? new Set(focusIds) : null,
+      sectorFocus,
+      dense: graph.nodes.length > 29,
+    })
   })
   const paintersRef = useRef<ReturnType<typeof makePainters> | null>(null)
   const P = () => (paintersRef.current ??= makePainters(paintRef.current))
@@ -176,12 +190,14 @@ export function GraphView({
             if (last?.id === n.id && now - last.t < 320) onOpen?.(n.id)
             else onSelect(n.id)
           }}
-          onBackgroundClick={() => {
+          onBackgroundClick={(e) => {
             const now = Date.now()
             const last = lastClick.current
             lastClick.current = { id: null, t: now }
-            if (last && last.id === null && now - last.t < 320) onSkyDoubleClick?.()
-            else onSelect(null)
+            if (last && last.id === null && now - last.t < 320) {
+              const at = fgRef.current?.screen2GraphCoords(e.offsetX, e.offsetY) ?? { x: 0, y: 0 }
+              onSkyDoubleClick?.(at)
+            } else onSelect(null)
           }}
         />
       )}

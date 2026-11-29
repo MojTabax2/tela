@@ -103,6 +103,8 @@ export interface GiftIdeasInput {
   inDays: number
   traits: string[]
   notes?: string | undefined
+  /** What they share with you on Tela (interests, bio, traits for connections, recent posts). */
+  theirs?: string[] | undefined
 }
 
 export const giftIdeasTask: AiTask<GiftIdeasInput, GiftIdeas> = {
@@ -112,14 +114,18 @@ export const giftIdeasTask: AiTask<GiftIdeasInput, GiftIdeas> = {
   output: GiftIdeas,
   system:
     'You suggest 3 thoughtful, specific gift or gesture ideas from private notes about a person. Each idea must use a note or trait, ' +
-    'be doable in the time left, and avoid anything the notes say they dislike. "idea" max 12 words, "why" max 18 words citing the note. JSON only.',
-  prompt: ({ name, occasion, inDays, traits, notes }) =>
+    'be doable in the time left, fit the occasion, and avoid anything the notes say they dislike or are allergic to. ' +
+    '"idea" max 12 words, "why" max 18 words citing the note. JSON only.',
+  prompt: ({ name, occasion, inDays, traits, notes, theirs }) =>
     [
       `Person: ${name}`,
-      `Occasion: ${occasion}, in ${inDays} day${inDays === 1 ? '' : 's'}`,
-      `Traits:${traits.length ? `\n${traits.map((t) => `- ${t}`).join('\n')}` : ' (none)'}`,
+      `Occasion: ${occasion}, ${inDays <= 0 ? 'now' : `in ${inDays} day${inDays === 1 ? '' : 's'}`}`,
+      `Traits (the user's notes):${traits.length ? `\n${traits.map((t) => `- ${t}`).join('\n')}` : ' (none)'}`,
       `Notes: ${notes?.trim() || '(none)'}`,
-    ].join('\n'),
+      theirs?.length ? `What they share on their own profile:\n${theirs.map((t) => `- ${t}`).join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
   entities: ({ name }) => [name],
 }
 
@@ -130,8 +136,12 @@ export interface NoteInput {
   name: string
   relation: string
   headline: string
-  action: 'congratulate' | 'reach_out' | 'gift'
+  action: 'congratulate' | 'reach_out' | 'gift' | 'condolences'
   notes?: string | undefined
+  /** Your traits for them ("likes: frosting"). */
+  traits?: string[] | undefined
+  /** What they share with you on Tela (interests, bio, traits for connections, recent posts). */
+  theirs?: string[] | undefined
 }
 
 export const noteTask: AiTask<NoteInput, string> = {
@@ -140,13 +150,24 @@ export const noteTask: AiTask<NoteInput, string> = {
   tier: 'T1',
   system:
     'You write a short, warm, personal text message (25 to 55 words) from the user to someone they know, about news in that person\'s life. ' +
-    'Plain text, no subject, no emojis, no placeholders. Sound like a friend, not a brand. Use a note only if it fits naturally.',
-  prompt: ({ myName, name, relation, headline, action, notes }) =>
+    'Plain text, no subject, no emojis, no placeholders. Sound like a friend, not a brand. Weave in one specific detail from the ' +
+    'notes or their profile when it fits naturally (never more than two). For condolences: gentle, short, no silver linings.',
+  prompt: ({ myName, name, relation, headline, action, notes, traits, theirs }) =>
     [
       `From ${myName} to ${name} (${relation}).`,
       `News: ${headline}`,
-      `Goal: ${action === 'congratulate' ? 'congratulate them' : action === 'gift' ? 'mark the occasion' : 'reach out and reconnect'}.`,
+      `Goal: ${
+        action === 'congratulate'
+          ? 'congratulate them'
+          : action === 'gift'
+            ? 'mark the occasion'
+            : action === 'condolences'
+              ? 'offer condolences and support'
+              : 'reach out and reconnect'
+      }.`,
       notes?.trim() ? `Private notes: ${notes.trim()}` : '',
+      traits?.length ? `What the user knows about them:\n${traits.map((t) => `- ${t}`).join('\n')}` : '',
+      theirs?.length ? `What they share on their own profile:\n${theirs.map((t) => `- ${t}`).join('\n')}` : '',
     ]
       .filter(Boolean)
       .join('\n'),

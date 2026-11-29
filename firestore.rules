@@ -66,12 +66,13 @@ service cloud.firestore {
       // Nobody builds a map before the profile gate is passed.
       match /nodes/{nodeId} {
         allow read: if isSelf(uid);
-        // `cap` (after they declined your request) and `crush` are written only by Functions.
+        // `cap` (after they declined your request), `crush` and `bond` are written only by Functions.
         allow create: if isSelf(uid) && onboarded(uid) && validNode()
-          && !('cap' in request.resource.data) && !('crush' in request.resource.data);
+          && !('cap' in request.resource.data) && !('crush' in request.resource.data) && !('bond' in request.resource.data);
         allow update: if isSelf(uid) && onboarded(uid) && validNode()
           && request.resource.data.get('cap', null) == resource.data.get('cap', null)
-          && request.resource.data.get('crush', null) == resource.data.get('crush', null);
+          && request.resource.data.get('crush', null) == resource.data.get('crush', null)
+          && request.resource.data.get('bond', null) == resource.data.get('bond', null);
         allow delete: if isSelf(uid) && onboarded(uid);
       }
 

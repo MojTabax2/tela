@@ -30,3 +30,16 @@ describe("upcoming birthdays", () => {
     expect(ny[0]?.date).toBe("2027-01-03");
   });
 });
+
+describe("newsSteps", () => {
+  it("suggests occasion-specific steps for very big news only", async () => {
+    const { newsSteps } = await import("./news.ts");
+    expect(newsSteps({ headline: "Just got engaged to Mat!", major: true })?.gift.label).toBe("Engagement gift ideas");
+    expect(newsSteps({ headline: "Frances opened her own bakery in Oakland", major: true })?.gift.label).toBe("Opening-day gift ideas");
+    expect(newsSteps({ headline: "Promoted to VP of Engineering", major: true })?.gift.label).toBe("New-job gift ideas");
+    expect(newsSteps({ headline: "Welcomed a baby girl", major: true })?.gift.label).toBe("New-baby gift ideas");
+    expect(newsSteps({ headline: "Her father passed away", major: true })?.tone).toBe("sad");
+    expect(newsSteps({ headline: "Ran a 10k", major: false })).toBeNull();
+    expect(newsSteps({ headline: "Big week", major: true })?.note).toBe("Draft a congratulations note");
+  });
+});

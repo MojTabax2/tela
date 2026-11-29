@@ -135,6 +135,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 - [x] **Crush** (`crushV1`): server-only `crushes/`, mutual → both notified (heart card in the Feed), confirmed partner both ways → "unavailable", otherwise silent; 3 active, one change a day. Demo: Brendan Hinton has a crush on you
 - [x] **Smart add** (private AI, on-device first): a sentence → the add form filled in (name, role, relation, closeness, place, contacts, birthday, traits); names, places, contacts and dates masked before any cloud fallback; a plain parser when no AI is available
 - [x] **FCM web push** for reminders, very big news, a mutual crush and connection requests (Firestore triggers → `sendPush`; a minimal `push-sw.js`; "Notifications on this device" on Me). *Needs `VITE_FCM_VAPID_KEY` from Firebase console → Cloud Messaging → Web Push certificates*
+- [x] **Round 4 (Nov 29):** partner heart needs both sides (server-only `bond`); very big news gets next steps ("Draft a congratulations note", "Engagement gift ideas") drafted privately from your notes plus what they share with you on Tela; non-Tela contacts drawn as bright orbs with initials and a one-tap contact bar (call, text, WhatsApp, email, socials) on every card; double-click a sector or a place to spotlight it and everything tied to it; daily Reach ideas under "TELA · MY MAP"; a "lit" count next to Dim below; Kevin Bacon six strong intros away in the demo
 - [ ] Polish: empty states, loading skeletons, mobile width, contrast check
 
 ---

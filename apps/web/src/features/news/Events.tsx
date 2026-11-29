@@ -7,26 +7,25 @@ import { useMyData } from '../../data/myData.ts'
 import type { StoredNews } from '../../data/repos/news.ts'
 import type { StoredNode } from '../../data/repos/nodes.ts'
 import { relationLabel } from '../map/labels.ts'
+import { useSession } from '../../data/session.ts'
+import { theirLines, traitLines } from './context.ts'
+import { NextSteps } from './NextSteps.tsx'
 
-const traitLines = (s: StoredNode) => s.node.traits.filter((t) => !t.until).map((t) => `${t.sentiment ?? 'fact'}: ${t.text}`)
-
-/** Feed / News page: very big news, one line each, opening the star. */
+/** Feed / News page: very big news (opening the star), each with its next steps. */
 export function BigNewsList({ items, onOpen }: { items: readonly StoredNews[]; onOpen: (nodeId: string) => void }) {
   return (
     <ul className="space-y-1.5">
       {items.map((n) => (
-        <li key={n.id}>
-          <button
-            className={`w-full rounded-xl border p-2.5 text-left text-[12.5px] hover:border-gold/60 ${n.item.read ? 'border-line' : 'border-gold/40 bg-gold/[0.05]'}`}
-            onClick={() => onOpen(n.item.nodeId)}
-          >
+        <li key={n.id} className={`rounded-xl border p-2.5 text-[12.5px] ${n.item.read ? 'border-line' : 'border-gold/40 bg-gold/[0.05]'}`}>
+          <button className="w-full text-left hover:opacity-90" onClick={() => onOpen(n.item.nodeId)}>
             <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-gold uppercase">
               <Sparkles size={11} /> Big news · {n.item.nodeName.split(' ')[0]}
               {!n.item.read && <i className="ml-auto inline-block h-1.5 w-1.5 rounded-full bg-coral" />}
             </span>
-            <span className="mt-0.5 block font-semibold">{n.item.headline}</span>
+            <span className="mt-0.5 block font-semibold hover:underline">{n.item.headline}</span>
             {n.item.why && <span className="mt-0.5 block text-ink-3">{n.item.why}</span>}
           </button>
+          <NextSteps news={n} />
         </li>
       ))}
     </ul>
@@ -60,6 +59,7 @@ function GiftIdeas({ stored, inDays }: { stored: StoredNode; inDays: number }) {
   const [ideas, setIdeas] = useState<GiftIdeasOut['ideas'] | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const world = useSession((s) => s.world)
   const run = async () => {
     setBusy(true)
     setFailed(false)
@@ -70,6 +70,7 @@ function GiftIdeas({ stored, inDays }: { stored: StoredNode; inDays: number }) {
         inDays,
         traits: traitLines(stored),
         notes: stored.node.description,
+        theirs: await theirLines(world, stored),
       })
       setIdeas(out.data.ideas)
     } catch {
@@ -123,6 +124,7 @@ export function DraftNote({ news }: { news: StoredNews }) {
           headline: news.item.headline,
           action,
           notes: stored.node.description,
+          traits: traitLines(stored),
         }).then((r) => r.data.trim()),
       )
     } catch {

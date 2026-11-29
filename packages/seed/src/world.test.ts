@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { checkWorld } from './check.ts'
 import { YOUR_LAST_NAME } from './types.ts'
-import { buildWorld, DEFAULT_SEED } from './world.ts'
+import { EXTRA_CAST } from './story.ts'
+import { buildWorld, DEFAULT_SEED, WORLD_SIZE } from './world.ts'
 
 const world = buildWorld(DEFAULT_SEED)
 
@@ -11,7 +12,8 @@ describe('demo world', () => {
     const report = checkWorld(world)
     expect(report.errors).toEqual([])
     expect(report.stats.sergeyDistance).toBe(4)
-    expect(report.stats.users).toBe(1000)
+    expect(report.stats.users).toBe(WORLD_SIZE + EXTRA_CAST.length)
+    expect(report.stats.baconHops).toBe(6)
   })
 
   it('reproduces the calibrated Reach story: Linus ≈ 50%, then Mom, then Radia', () => {

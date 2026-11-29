@@ -60,10 +60,11 @@ export interface GNode {
   /** On Tela, matched to this star, but you haven't connected yet: drawn with a gold "+" nudge. */
   suggested?: boolean
   /**
-   * Romance, drawn with a pink-to-violet ring: your partner (filled heart), a mutual crush (empty
-   * heart until you both mark each other partner), your own secret crush, or an ex.
+   * Romance, drawn with a pink-to-violet ring: your partner, both ways (filled heart); a mutual
+   * crush (empty heart until you both mark each other partner); Partner on your side only
+   * ("pending", no heart yet); your own secret crush; or an ex.
    */
-  rel?: 'partner' | 'mutual' | 'crush' | 'ex'
+  rel?: 'partner' | 'pending' | 'mutual' | 'crush' | 'ex'
   stored?: StoredNode
   x?: number
   y?: number
@@ -109,8 +110,10 @@ export function labelFor(n: MapNode): string {
 
 function relOf(n: MapNode): GNode['rel'] {
   if (n.kind !== 'person') return undefined
-  if (n.type === 'partner') return 'partner'
+  // The filled heart needs both of you to have marked each other Partner (Functions set `bond`).
+  if (n.type === 'partner' && n.bond === 'partner') return 'partner'
   if (n.crush === 'mutual') return 'mutual'
+  if (n.type === 'partner') return 'pending'
   if (n.crush === 'secret') return 'crush'
   return n.type === 'ex' ? 'ex' : undefined
 }
@@ -506,6 +509,50 @@ export function ringForce(radial = 0.3, angular = 0.05): Force {
   return f
 }
 
+/** The sector under a point of the sky (graph coordinates), or null near you / far outside. */
+export function sectorAt(x: number, y: number): Sector | null {
+  const r = Math.hypot(x, y)
+  if (r < R0 * spread * 0.55 || r > SKY() + 96) return null
+  const a = (Math.atan2(y, x) * 180) / Math.PI
+  let best: Sector | null = null
+  let bestDiff = 360
+  for (const [key, d] of Object.entries(SECTOR_STYLE) as Array<[Sector, (typeof SECTOR_STYLE)[Sector]]>) {
+    const diff = Math.abs(((a - d.angle + 540) % 360) - 180)
+    if (diff < bestDiff) {
+      bestDiff = diff
+      best = key
+    }
+  }
+  return bestDiff <= 45 ? best : null
+}
+
+/** Spotlight: a sector (or a place) and everything tied to it stays lit; you always do. */
+export type Spot = { kind: 'sector'; sector: Sector } | { kind: 'place'; id: string }
+
+export function spotlight(graph: Graph, spot: Spot): string[] {
+  const id = (x: string | GNode) => (typeof x === 'string' ? x : x.id)
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]))
+  const lit = new Set<string>(['you'])
+  if (spot.kind === 'sector') {
+    for (const n of graph.nodes) if (n.sector === spot.sector && n.kind !== 'you') lit.add(n.id)
+  } else {
+    lit.add(spot.id)
+  }
+  // Ties through places: a place in the sector lights its people (wherever they sit), and a
+  // person in the sector lights the place they're attached through.
+  for (const l of graph.links) {
+    if (l.kind !== 'place') continue
+    const a = id(l.source)
+    const b = id(l.target)
+    const inSpot = (x: string) => (spot.kind === 'sector' ? byId.get(x)?.sector === spot.sector : x === spot.id)
+    if (inSpot(a) || inSpot(b)) {
+      lit.add(a)
+      lit.add(b)
+    }
+  }
+  return [...lit]
+}
+
 /** What sizes a star: closeness (default) or gravity (Gravity and Both modes). */
 export type SizeBy = 'closeness' | 'gravity'
 
@@ -515,9 +562,10 @@ export function radiusOf(n: Pick<GNode, 'kind' | 'tela' | 'value' | 'faint' | 'g
   if (n.kind === 'entity') return 16
   if (n.kind === 'other') return 11
   if (n.faint) return 7
-  const v =
-    sizeBy === 'gravity' ? (n.gravity ?? 1) : sizeBy === 'max' ? Math.max(n.value, n.gravity ?? 0) : n.value
-  return n.tela ? 8.4 + v * 0.55 : 3 + v * 0.38
+  // Not rated for gravity yet: sized from closeness, so unrated contacts don't shrink to dust.
+  const g = n.gravity ?? Math.max(2.5, n.value * 0.6)
+  const v = sizeBy === 'gravity' ? g : sizeBy === 'max' ? Math.max(n.value, g) : n.value
+  return n.tela ? 8.4 + v * 0.55 : 4.4 + v * 0.46
 }
 
 /** Keeps each star and its label apart (axis-aligned boxes), so default-zoom labels never overlap. */

@@ -12,6 +12,8 @@ export interface CheckReport {
     sergeyDistance: number
     routes?: Array<{ via: string; pct: number; hops: number }>
     overall?: number
+    /** Kevin Bacon: hops on the best route (six degrees, every hop strong). */
+    baconHops?: number
   }
 }
 
@@ -115,6 +117,13 @@ export function checkWorld(world: DemoWorld): CheckReport {
       if (res.routes[i]?.path[1] !== uid) err(`Reach route ${i + 1} goes via ${res.routes[i]?.path[1]}, expected ${uid}`)
     })
     if ((res.routes[0]?.probability ?? 0) < 0.45) err(`Reach route 1 is ${(res.routes[0]?.probability ?? 0) * 100}%, expected ≥ 45%`)
+    // Six degrees of Kevin Bacon: a clear route, every hop a strong warm intro.
+    if (world.entities['kevin-bacon']) {
+      const best = (reach.findRoutes(graph, YOU, 'e:kevin-bacon', { top: 1 }) as unknown as { routes: Array<{ path: string[]; hops: Array<{ band: string }> }> }).routes[0]
+      report.stats.baconHops = best ? best.path.length - 1 : 0
+      if (!best || best.path.length - 1 > 6) err(`Kevin Bacon is ${best ? best.path.length - 1 : 'not'} hops away, expected at most 6`)
+      else if (best.hops.some((h) => h.band !== 'strong')) err('Kevin Bacon route has a hop that is not strong')
+    }
   } else {
     // TODO(reach): enable once packages/core/src/reach.ts exports findRoutes + graphFromAdjacency.
     err('Reach ranking not checked: @tela/core has no findRoutes yet')

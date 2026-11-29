@@ -26,6 +26,8 @@ export interface PaintState {
   reach?: { route: number; start: number; chains: string[][] } | null
   /** Expanding someone: these stars stay bright, the rest of your sky dims. */
   focus?: ReadonlySet<string> | null
+  /** Spotlighting a sector: its wedge stays lit, the others dim. */
+  sectorFocus?: Sector | null
 }
 
 const HOP_MS = 560
@@ -171,7 +173,7 @@ export function makePainters(st: PaintState) {
     return valueRgb(n.value)
   }
   /** 0–1 brightness driver for glow, matching what the star's size shows. */
-  const levelOf = (n: GNode) => (n.kind === 'you' ? 1 : clamp((byGravity() ? (n.gravity ?? 1) : n.value) / 10))
+  const levelOf = (n: GNode) => (n.kind === 'you' ? 1 : clamp((byGravity() ? (n.gravity ?? Math.max(2.5, n.value * 0.6)) : n.value) / 10))
   const chain = () => (st.reach ? (st.reach.chains[st.reach.route] ?? []) : [])
   const elapsed = () => (st.reach ? now() - st.reach.start : 0)
   const hopProgress = (hop: number) => clamp((elapsed() - hop * HOP_MS) / HOP_MS)
@@ -317,16 +319,31 @@ export function makePainters(st: PaintState) {
       ctx.textBaseline = 'middle'
       ctx.fillText(initials(n.name), x, y + 0.4)
     } else {
+      // Not on Tela: a solid, glowing orb (your own contact), lit from the top-left.
       const level = vNorm * 10
-      const cc = !byGravity() && n.value < 3 ? QUIET.map((q, i) => Math.round((q + c[i]!) / 2)) as unknown as Rgb : c
-      glow(ctx, x, y, r * (3 + 3.2 * vNorm), cc, 0.3 + 0.6 * vNorm)
+      const cc = !byGravity() && n.value < 3 ? (QUIET.map((q, i) => Math.round(q * 0.3 + c[i]! * 0.7)) as unknown as Rgb) : c
+      const hi = cc.map((v) => Math.round(v + (255 - v) * 0.55)) as unknown as Rgb
+      glow(ctx, x, y, r * (3 + 3.2 * vNorm), cc, 0.38 + 0.55 * vNorm)
       ctx.beginPath()
       ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.fillStyle = rgba(cc, 1)
+      const orb = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r)
+      orb.addColorStop(0, rgba(hi, 1))
+      orb.addColorStop(1, rgba(cc, 1))
+      ctx.fillStyle = orb
       ctx.fill()
-      if (level >= 8 && !(byGravity() && n.gravity == null)) {
+      ctx.lineWidth = 0.8
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'
+      ctx.stroke()
+      if (!opts.tile && r * k >= 9) {
+        // Zoomed in: their initials, like a contact card.
+        ctx.fillStyle = 'rgba(11,17,32,.82)'
+        ctx.font = `700 ${r * 0.8}px ${MONO}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(initials(n.name), x, y + 0.4)
+      } else if (level >= 8 && !(byGravity() && n.gravity == null)) {
         ctx.beginPath()
-        ctx.arc(x, y, r * 0.45, 0, Math.PI * 2)
+        ctx.arc(x, y, r * 0.42, 0, Math.PI * 2)
         ctx.fillStyle = 'rgba(255,255,255,.9)'
         ctx.fill()
       }
@@ -346,7 +363,7 @@ export function makePainters(st: PaintState) {
       // Romance: a ring spread from pink to violet (pinker for a partner, more violet for an ex).
       const pink: Rgb = [255, 111, 181]
       const violet: Rgb = [143, 107, 255]
-      const tilt = n.rel === 'partner' ? 0 : n.rel === 'mutual' ? 0.25 : n.rel === 'crush' ? 0.5 : 0.85
+      const tilt = n.rel === 'partner' || n.rel === 'pending' ? 0 : n.rel === 'mutual' ? 0.25 : n.rel === 'crush' ? 0.5 : 0.85
       const g = ctx.createConicGradient(t / 2400, x, y)
       g.addColorStop(0, rgba(pink, 1 - tilt * 0.6))
       g.addColorStop(0.5, rgba(violet, 0.75 + tilt * 0.25))
@@ -357,7 +374,7 @@ export function makePainters(st: PaintState) {
       ctx.strokeStyle = g
       ctx.stroke()
       if (n.rel === 'partner' || n.rel === 'mutual') {
-        // Filled heart for your partner; an empty one for a mutual crush.
+        // Filled heart when you're each other's partner; an empty one for a mutual crush.
         // Bottom-right, clear of the news dot (top-right) and the on-Tela "+" (top-left).
         const hx = x + r * 0.85
         const hy = y + r * 0.85
@@ -447,7 +464,7 @@ export function makePainters(st: PaintState) {
         ? 'rgba(140,150,175,.9)'
         : n.value >= 6 || n.tela || n.kind !== 'person'
           ? 'rgba(226,231,242,.95)'
-          : 'rgba(150,160,182,.95)'
+          : 'rgba(198,206,224,.95)'
       ctx.fillText(n.label, x, y + r + (n.kind === 'entity' ? 6 : 3.5) + 1 / k)
       if (n.kind === 'entity') {
         ctx.font = `700 ${8 / k}px ${MONO}`
@@ -584,10 +601,12 @@ export function makePainters(st: PaintState) {
       const c = hexRgb(d.color)
       const a0 = deg(d.angle - 44)
       const a1 = deg(d.angle + 44)
+      // Spotlit sector glows a little more; the others fade back.
+      const boost = st.sectorFocus ? (st.sectorFocus === key ? 1.9 : 0.35) : 1
       const grd = ctx.createRadialGradient(0, 0, ringR(9), 0, 0, outer)
       grd.addColorStop(0, rgba(c, 0))
-      grd.addColorStop(0.55, rgba(c, 0.035))
-      grd.addColorStop(1, rgba(c, 0.075))
+      grd.addColorStop(0.55, rgba(c, 0.035 * boost))
+      grd.addColorStop(1, rgba(c, 0.075 * boost))
       ctx.beginPath()
       ctx.moveTo(0, 0)
       ctx.arc(0, 0, outer, a0, a1)
@@ -596,8 +615,8 @@ export function makePainters(st: PaintState) {
       ctx.fill()
       ctx.beginPath()
       ctx.arc(0, 0, outer, a0 + 0.02, a1 - 0.02)
-      ctx.lineWidth = 2.2 / k
-      ctx.strokeStyle = rgba(c, 0.5)
+      ctx.lineWidth = (st.sectorFocus === key ? 3.2 : 2.2) / k
+      ctx.strokeStyle = rgba(c, 0.5 * Math.min(1.6, boost))
       ctx.stroke()
     }
     for (const v of [10, 8, 6, 4, 2]) {
@@ -643,6 +662,8 @@ export function makePainters(st: PaintState) {
       const x = Math.cos(a) * rr
       const y = Math.sin(a) * rr
       const stats = st.sectorCounts[key]
+      ctx.save()
+      if (st.sectorFocus && st.sectorFocus !== key) ctx.globalAlpha *= 0.35
       ctx.textAlign = 'center'
       ctx.font = `800 ${(st.small ? 10 : 13) / k}px ${MONO}`
       ctx.fillStyle = rgba(c, 0.95)
@@ -660,6 +681,7 @@ export function makePainters(st: PaintState) {
             ? `${stats.n} · CLOSE ${stats.avg.toFixed(1)} · GRAVITY ${g}`
             : `${stats.n} · AVG ${stats.avg.toFixed(1)}`
       ctx.fillText(line, x, y + 15 / k)
+      ctx.restore()
     }
     ctx.restore()
   }

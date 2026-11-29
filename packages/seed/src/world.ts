@@ -18,6 +18,9 @@ import { createRng, slug, snap, type Rng } from './random.ts'
 import {
   CAST,
   ENTITIES,
+  EXTRA_CAST,
+  EXTRA_EDGES,
+  EXTRA_ENTITY_EDGES,
   FINDABLE,
   PENDING_REQUESTS,
   STORY_EDGES,
@@ -365,6 +368,23 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
   // The "find me" person gets contact facts (after generation: no effect on the random world).
   const findable = users[FINDABLE.uid]
   if (findable) Object.assign(findable, { email: FINDABLE.email, phones: [...FINDABLE.phones], dob: FINDABLE.dob })
+
+  // Kevin Bacon's six degrees and a few notable people, also after generation (see EXTRA_CAST).
+  for (const c of EXTRA_CAST) {
+    const { uid, ...rest } = c
+    users[uid] = { ...rest, name: `${c.firstName} ${c.lastName}`, synthetic: true, onboarded: true }
+    adj[uid] = { out: {} }
+  }
+  const tie = (from: string, to: string, r: number, type: ConnectionType, g?: number) => {
+    adj[from]!.out[`u:${to}`] = { r, kind: 'person', type, faint: false, ...(g != null ? { g } : {}) }
+  }
+  for (const e of EXTRA_EDGES) {
+    tie(e.a, e.b, e.rAB, e.typeAB, e.gAB)
+    if (e.rBA != null) tie(e.b, e.a, e.rBA, e.typeBA ?? e.typeAB, e.gBA)
+  }
+  for (const e of EXTRA_ENTITY_EDGES) {
+    adj[e.from]!.out[`e:${e.entity}`] = { r: e.r, kind: 'person', type: e.type, faint: false, ...(e.g != null ? { g: e.g } : {}) }
+  }
 
   return {
     version: 1,
