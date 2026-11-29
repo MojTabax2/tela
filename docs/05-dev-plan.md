@@ -45,9 +45,9 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## D — Design research + proposal (1h) → needs your OK
 
-- [ ] Research: game skill-tree / constellation UIs, HUD network maps, and graph-viz showcases (Sigma.js, Cytoscape, force-graph galleries), using the brief and references in `06-design-direction.md`
-- [ ] Prototype the riskiest visual (the constellation map with value rings, sectors, lit vs faint nodes, a route lighting up) on demo-shaped data, so the renderer choice is proven, not guessed
-- [ ] Proposal (published page you can click through): style tile (colors, type, node and medallion states), **onboarding gate**, map mock, Reach route state, side-panel HUD, node card (incl. **news badge + trait suggestion**), mobile width
+- [x] Research: the references in `06-design-direction.md`, plus current renderer versions (react-force-graph-2d 1.29, Sigma.js 4.0, PixiJS 8, Cytoscape 3.35)
+- [x] Prototype the riskiest visual on the real renderer (force-graph) with demo-shaped data: value rings, sectors, lit vs faint nodes, the Sergey route lighting up
+- [x] Proposal page `docs/design/proposal/index.html`: style tile, **onboarding gate**, live map, Reach route state, HUD panel, node card (incl. **news badge + trait suggestion**), mobile width, renderer table
 - [ ] **You approve or adjust → then G1 UI starts.** Renderer decision recorded (`react-force-graph-2d` vs Sigma.js vs PixiJS behind `GraphView`)
 
 ## G1 — My Map + on-device AI (4.5h) → 🟡 Ship gate

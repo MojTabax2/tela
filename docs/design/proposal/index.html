@@ -1,0 +1,1237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela · Design proposal (Gate D)</title>
+<style>
+  :root {
+    --bg: #05070d;
+    --bg-2: #0a0f1c;
+    --panel: rgba(9, 13, 24, 0.9);
+    --line: rgba(148, 170, 220, 0.14);
+    --line-2: rgba(148, 170, 220, 0.26);
+    --text: #e8ecf5;
+    --text-2: #a7b1c8;
+    --text-3: #75819b;
+    --gold: #ffd274;
+    --gold-2: #f2b544;
+    --lit: #fff0c2;
+    --rose: #f08a9b;
+    --violet: #a994ff;
+    --teal: #4fd1c5;
+    --sky: #73b7ff;
+    --coral: #ff6b5b;
+    --faint: #6b7590;
+    --device: #8ff0c8;
+    --cloud: #a9c8ff;
+    --sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--gold); }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- top bar ---------- */
+  .top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 24px; padding: 12px 28px;
+         background: rgba(5, 7, 13, 0.78); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 13px var(--mono); letter-spacing: 0.24em; }
+  .brand small { font: 500 11px var(--mono); letter-spacing: 0.12em; color: var(--text-3); margin-left: 6px; }
+  .top nav { display: flex; gap: 18px; margin-left: auto; }
+  .top nav a { font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2); text-decoration: none; }
+  .top nav a:hover { color: var(--gold); }
+
+  section { max-width: 1340px; margin: 0 auto; padding: 56px 28px 8px; }
+  .eyebrow { font: 600 11px var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-3); margin: 0 0 10px; }
+  h1 { font-size: 40px; line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 14px; font-weight: 680; }
+  h2 { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 8px; font-weight: 650; }
+  h3 { font-size: 15px; margin: 0 0 8px; font-weight: 650; }
+  .lede { font-size: 16px; color: var(--text-2); max-width: 780px; margin: 0 0 22px; }
+  .muted { color: var(--text-3); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, rgba(14, 20, 36, 0.7), rgba(8, 11, 20, 0.7)); padding: 18px; }
+  .card p { margin: 6px 0 0; color: var(--text-2); }
+  .k { font: 600 11px var(--mono); letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; }
+
+  /* ---------- stage (live map) ---------- */
+  .stage { position: relative; display: grid; grid-template-columns: 1fr 372px; height: 720px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+           background: radial-gradient(900px 620px at 42% 46%, #0d1528 0%, #070b16 52%, #04060b 100%); }
+  .map { position: relative; overflow: hidden; }
+  .map canvas.stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map .graph { position: absolute; inset: 0; }
+  .hud { position: absolute; z-index: 5; pointer-events: none; font: 500 10.5px var(--mono); letter-spacing: 0.12em; color: var(--text-3); text-transform: uppercase; }
+  .hud b { color: var(--text-2); font-weight: 600; }
+  .hud-tl { top: 18px; left: 20px; line-height: 1.8; }
+  .hud-tl .title { color: var(--gold); font-weight: 700; letter-spacing: 0.22em; font-size: 11.5px; }
+  .hud-tr { top: 14px; right: 16px; display: flex; gap: 8px; pointer-events: auto; text-transform: none; letter-spacing: 0; }
+  .hud-bl { bottom: 16px; left: 20px; line-height: 1.9; }
+  .hud-br { bottom: 16px; right: 18px; text-align: right; }
+  .corner { position: absolute; width: 18px; height: 18px; border-color: rgba(255, 210, 116, 0.35); border-style: solid; z-index: 4; pointer-events: none; }
+  .corner.tl { top: 8px; left: 8px; border-width: 1px 0 0 1px; }
+  .corner.tr { top: 8px; right: 8px; border-width: 1px 1px 0 0; }
+  .corner.bl { bottom: 8px; left: 8px; border-width: 0 0 1px 1px; }
+  .corner.br { bottom: 8px; right: 8px; border-width: 0 1px 1px 0; }
+  .ramp { display: inline-block; width: 120px; height: 6px; border-radius: 3px; vertical-align: middle; margin: 0 8px;
+          background: linear-gradient(90deg, #3f4659, #4d556b 16%, #7a7560 37%, #b39a5c 58%, #e2b65a 74%, #ffd474 89%, #fff0c2); }
+  .legend-shapes { display: flex; gap: 14px; align-items: center; margin-top: 4px; }
+  .legend-shapes span { display: inline-flex; gap: 6px; align-items: center; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: rgba(8, 12, 22, 0.8); }
+  .seg button { border: 0; background: transparent; padding: 7px 11px; font: 600 11.5px var(--sans); color: var(--text-3); cursor: pointer; }
+  .seg button.on { background: rgba(255, 210, 116, 0.12); color: var(--gold); }
+  .btn { border: 1px solid rgba(255, 210, 116, 0.42); background: rgba(255, 210, 116, 0.1); color: var(--gold); border-radius: 10px; padding: 7px 12px; font: 650 12px var(--sans); cursor: pointer; }
+  .btn:hover { background: rgba(255, 210, 116, 0.18); }
+  .btn.ghost { border-color: var(--line-2); background: rgba(8, 12, 22, 0.8); color: var(--text-2); }
+  .btn.sm { padding: 5px 9px; font-size: 11.5px; }
+
+  .tip { position: absolute; z-index: 10; pointer-events: none; min-width: 190px; max-width: 260px; padding: 10px 12px; border-radius: 12px; display: none;
+         background: rgba(8, 12, 22, 0.94); border: 1px solid var(--line-2); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+  .tip .n { font-weight: 650; }
+  .tip .r { font: 500 10.5px var(--mono); letter-spacing: 0.08em; color: var(--text-3); text-transform: uppercase; }
+
+  /* ---------- side panel ---------- */
+  .panel { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tab { flex: 1; border: 0; background: transparent; padding: 13px 8px; font: 600 11px var(--mono); letter-spacing: 0.14em; color: var(--text-3); cursor: pointer; }
+  .tab.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
+  .tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--coral); margin-left: 6px; vertical-align: 1px; }
+  .pbody { flex: 1; overflow: auto; padding: 16px 16px 20px; }
+  .pfoot { border-top: 1px solid var(--line); padding: 10px 16px; font: 500 10.5px var(--mono); letter-spacing: 0.08em; color: var(--text-3); display: flex; justify-content: space-between; }
+  .sub { font: 600 10.5px var(--mono); letter-spacing: 0.16em; color: var(--text-3); text-transform: uppercase; margin: 18px 0 8px; }
+  .sub:first-child { margin-top: 0; }
+  .ev { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
+  .ev:hover .t { color: var(--gold); }
+  .ev .t { font-weight: 600; font-size: 13px; }
+  .ev .m { color: var(--text-3); font-size: 12px; }
+  .tag { align-self: start; justify-self: start; font: 700 9.5px var(--mono); letter-spacing: 0.12em; padding: 3px 6px; border-radius: 6px; border: 1px solid; }
+  .tag.news { color: var(--coral); border-color: rgba(255, 107, 91, 0.45); }
+  .tag.major { color: #1a0f05; background: var(--gold); border-color: var(--gold); }
+  .tag.rem { color: var(--gold); border-color: rgba(255, 210, 116, 0.45); }
+  .tag.inbox { color: var(--violet); border-color: rgba(169, 148, 255, 0.45); }
+  .act { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .act .m { grid-column: 1 / -1; color: var(--text-3); font-size: 11.5px; }
+
+  .ai { display: inline-flex; align-items: center; gap: 5px; font: 700 9.5px var(--mono); letter-spacing: 0.1em; padding: 3px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+  .ai.dev { color: var(--device); border-color: rgba(143, 240, 200, 0.4); background: rgba(143, 240, 200, 0.06); }
+  .ai.cloud { color: var(--cloud); border-color: rgba(169, 200, 255, 0.4); background: rgba(169, 200, 255, 0.06); }
+  .ai svg { width: 11px; height: 11px; }
+
+  /* node card */
+  .nc-head { display: flex; gap: 12px; align-items: center; }
+  .nc-head canvas { width: 56px; height: 56px; flex: none; }
+  .nc-head .n { font-size: 17px; font-weight: 680; line-height: 1.2; }
+  .nc-head .r { font: 500 10.5px var(--mono); letter-spacing: 0.1em; color: var(--text-3); text-transform: uppercase; margin-top: 3px; }
+  .member { display: inline-block; font: 700 9px var(--mono); letter-spacing: 0.12em; color: var(--gold); border: 1px solid rgba(255, 210, 116, 0.4); border-radius: 5px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+  .vbar { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; margin: 6px 0 4px; }
+  .vbar i { height: 8px; border-radius: 2px; background: rgba(140, 160, 200, 0.12); }
+  .vrow { display: flex; justify-content: space-between; align-items: baseline; }
+  .vrow .v { font: 700 22px var(--mono); color: var(--gold); }
+  .ntabs { display: flex; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--line); }
+  .ntab { border: 0; background: transparent; padding: 7px 10px; font: 600 12px var(--sans); color: var(--text-3); cursor: pointer; }
+  .ntab.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
+  .trait { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .trait .s { font: 700 9.5px var(--mono); letter-spacing: 0.1em; color: var(--text-3); width: 54px; flex: none; padding-top: 3px; }
+  .trait.hist { color: var(--text-3); }
+  .news { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .news .h { font-weight: 650; }
+  .news .src { color: var(--text-3); font-size: 11.5px; margin: 2px 0 8px; }
+  .why { font-size: 12.5px; color: var(--text-2); border-left: 2px solid rgba(143, 240, 200, 0.4); padding-left: 8px; margin: 8px 0; }
+  .suggest { border: 1px solid rgba(255, 210, 116, 0.42); background: linear-gradient(180deg, rgba(255, 210, 116, 0.09), rgba(255, 210, 116, 0.02)); border-radius: 12px; padding: 12px; }
+  .suggest .q { font: 600 10px var(--mono); letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+  .suggest .tx { font-size: 15px; font-weight: 650; margin: 8px 0 2px; }
+  .suggest .tx em { font-style: normal; color: var(--gold); }
+  .suggest .rp { font-size: 12px; color: var(--text-3); margin-bottom: 10px; }
+  .suggest .row { display: flex; gap: 6px; }
+  .ok { color: #9ff2c9; font-weight: 600; }
+  .note { font-size: 12px; color: var(--text-3); margin-top: 10px; }
+
+  /* reach */
+  .target { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(12, 18, 32, 0.7); }
+  .target .n { font-weight: 650; }
+  .target .r { font-size: 11.5px; color: var(--text-3); }
+  .overall { display: flex; align-items: baseline; gap: 10px; margin: 14px 0 6px; }
+  .overall .p { font: 700 34px var(--mono); color: var(--gold); text-shadow: 0 0 18px rgba(255, 196, 90, 0.35); }
+  .route { border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; margin-bottom: 9px; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+  .route:hover { border-color: var(--line-2); }
+  .route.on { border-color: rgba(255, 210, 116, 0.6); box-shadow: 0 0 0 1px rgba(255, 210, 116, 0.15), 0 0 26px rgba(255, 190, 90, 0.1); }
+  .route .top2 { display: flex; justify-content: space-between; align-items: baseline; }
+  .route .pct { font: 700 20px var(--mono); color: var(--gold); }
+  .route .via { font-size: 12.5px; color: var(--text-2); }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; font-size: 11.5px; }
+  .chain .nm { color: var(--text); }
+  .band { font: 700 9px var(--mono); letter-spacing: 0.08em; padding: 2px 5px; border-radius: 5px; border: 1px solid; }
+  .band.yours { color: #1a0f05; background: var(--gold); border-color: var(--gold); }
+  .band.strong { color: #ffd474; border-color: rgba(255, 212, 116, 0.5); }
+  .band.good { color: #9fd6ff; border-color: rgba(159, 214, 255, 0.45); }
+  .band.fair { color: #c3b3ff; border-color: rgba(195, 179, 255, 0.45); }
+  .band.weak { color: #ff8b7a; border-color: rgba(255, 139, 122, 0.45); }
+  .arrow { color: var(--text-3); }
+  .weak { font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
+
+  /* ---------- style tile ---------- */
+  .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .sw { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg-2); }
+  .sw i { display: block; height: 58px; }
+  .sw div { padding: 8px 10px 10px; }
+  .sw b { display: block; font-size: 12.5px; }
+  .sw code { font: 500 11px var(--mono); color: var(--text-3); }
+  .sw span { display: block; font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+  .rampbig { height: 18px; border-radius: 9px; background: linear-gradient(90deg, #3f4659, #4d556b 16%, #7a7560 37%, #b39a5c 58%, #e2b65a 74%, #ffd474 89%, #fff0c2); }
+  .ticks { display: flex; justify-content: space-between; font: 500 11px var(--mono); color: var(--text-3); margin-top: 6px; }
+  .states { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+  .state { border: 1px solid var(--line); border-radius: 12px; background: radial-gradient(120px 90px at 50% 45%, #0d1528, #070b16); text-align: center; padding: 6px 6px 10px; }
+  .state canvas { width: 100%; height: 92px; display: block; }
+  .state b { display: block; font-size: 12px; }
+  .state span { font-size: 11px; color: var(--text-3); }
+  .type { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .spec-sans .big { font-size: 34px; font-weight: 680; letter-spacing: -0.02em; }
+  .spec-mono .big { font: 700 26px var(--mono); letter-spacing: 0.16em; color: var(--gold); }
+  .edges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .edges .card { padding: 12px; }
+  .edges svg { width: 100%; height: 34px; display: block; }
+
+  /* ---------- screens ---------- */
+  .screens { display: grid; grid-template-columns: 1fr 400px; gap: 20px; align-items: start; }
+  .onb { position: relative; height: 640px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+         background: radial-gradient(700px 480px at 50% 40%, #0e1830 0%, #070b16 60%, #04060b 100%); display: grid; place-items: center; }
+  .onb canvas.stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .onb-card { position: relative; width: 440px; border: 1px solid var(--line-2); border-radius: 18px; padding: 26px; background: rgba(8, 12, 22, 0.88); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  .onb-card h3 { font-size: 21px; margin: 6px 0 4px; }
+  .steps { display: flex; gap: 6px; margin: 14px 0 16px; }
+  .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 10px rgba(255, 196, 90, 0.4); }
+  .field { margin-bottom: 12px; }
+  .field label { display: flex; justify-content: space-between; font: 600 10.5px var(--mono); letter-spacing: 0.12em; color: var(--text-3); text-transform: uppercase; margin-bottom: 5px; }
+  .field .in { border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; background: rgba(5, 8, 15, 0.8); font-size: 14px; }
+  .field .in.fact { border-color: rgba(255, 210, 116, 0.45); }
+  .verified { color: #9ff2c9; }
+  .parsed { display: flex; gap: 6px; align-items: center; margin-top: 7px; flex-wrap: wrap; }
+  .pill { font: 600 10.5px var(--mono); padding: 3px 7px; border-radius: 6px; background: rgba(148, 170, 220, 0.1); color: var(--text-2); }
+  .cta { width: 100%; margin-top: 10px; padding: 12px; font-size: 14px; border-radius: 12px; background: linear-gradient(180deg, #ffd274, #f2b544); color: #1a1205; border: 0; font-weight: 700; box-shadow: 0 0 24px rgba(255, 196, 90, 0.3); }
+  .gate { font-size: 12px; color: var(--text-3); text-align: center; margin-top: 10px; }
+
+  .phone { width: 380px; height: 780px; border-radius: 44px; border: 1px solid var(--line-2); padding: 10px; background: #02040a; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 35px; overflow: hidden; background: radial-gradient(400px 500px at 50% 40%, #0d1528, #060a14 60%, #04060b); }
+  .screen canvas.stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .screen .graph { position: absolute; inset: 0; }
+  .m-top { position: absolute; z-index: 3; top: 0; left: 0; right: 0; padding: 16px 20px 0; display: flex; justify-content: space-between; font: 700 11px var(--mono); letter-spacing: 0.22em; color: var(--gold); }
+  .m-top span { color: var(--text-3); font-weight: 500; letter-spacing: 0.1em; }
+  .sheet { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 70px; border-radius: 22px; padding: 10px 14px 14px; background: rgba(9, 13, 24, 0.96); border: 1px solid var(--line-2); box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
+  .sheet .grab { width: 38px; height: 4px; border-radius: 2px; background: var(--line-2); margin: 0 auto 10px; }
+  .tabbar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 64px; display: flex; justify-content: space-around; align-items: center; border-top: 1px solid var(--line); background: rgba(5, 7, 13, 0.94); font: 600 9.5px var(--mono); letter-spacing: 0.12em; color: var(--text-3); }
+  .tabbar .on { color: var(--gold); }
+
+  /* ---------- tables & decisions ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 12px; border-bottom: 1px solid var(--line); }
+  th { font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+  tr.pick td { background: rgba(255, 210, 116, 0.05); }
+  tr.pick td:first-child { box-shadow: inset 2px 0 0 var(--gold); }
+  .y { color: #9ff2c9; } .m { color: #ffd274; } .n { color: #ff8b7a; }
+  .decide { counter-reset: d; display: grid; gap: 12px; }
+  .decide .card { display: grid; grid-template-columns: 34px 1fr; gap: 12px; }
+  .decide .card::before { counter-increment: d; content: counter(d); font: 700 18px var(--mono); color: var(--gold); }
+  .decide .alt { color: var(--text-3); font-size: 12.5px; margin-top: 4px; }
+  footer { max-width: 1340px; margin: 40px auto 60px; padding: 0 28px; color: var(--text-3); font-size: 12px; }
+  @media (max-width: 1100px) { .stage { grid-template-columns: 1fr; height: auto; } .map { height: 620px; } .panel { height: 560px; } .screens { grid-template-columns: 1fr; } .grid3, .swatches { grid-template-columns: repeat(2, 1fr); } .states { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="-12 -12 24 24" aria-hidden="true"><polygon points="4.6,-11.1 11.1,-4.6 11.1,4.6 4.6,11.1 -4.6,11.1 -11.1,4.6 -11.1,-4.6 -4.6,-11.1" fill="none" stroke="#ffd274" stroke-width="1.6"/><circle r="3.2" fill="#fff0c2"/></svg>
+    TELA <small>DESIGN PROPOSAL · GATE D</small>
+  </div>
+  <nav>
+    <a href="#direction">Direction</a><a href="#map">Live map</a><a href="#style">Style tile</a><a href="#screens">Screens</a><a href="#renderer">Renderer</a><a href="#decide">Decide</a>
+  </nav>
+</header>
+
+<section id="direction">
+  <p class="eyebrow">Direction · "Constellation"</p>
+  <h1>Your people as a night sky.<br>Closer and brighter means stronger.</h1>
+  <p class="lede">You're the center star. Everyone you know sits on value rings around you, lit like a skill you've earned: dim slate for weak ties, bright gold for the people who'd pick up at 2 a.m. Family, friends, work and community each own a sector of the sky, and a Reach route lights up star by star across other people's constellations.</p>
+  <div class="grid3">
+    <div class="card"><span class="k">Stars = value</span><p>Your spec: color shows value. Each star's color runs from unlit slate to lit gold, and its distance from you encodes the same value. Color is never the only cue.</p></div>
+    <div class="card"><span class="k">Sky = domain</span><p>Sectors, their faint tint, the constellation lines and the big sector labels carry the domain, like the colored regions of a skill map, without competing with the star colors.</p></div>
+    <div class="card"><span class="k">HUD = what's happening</span><p>A side panel in event-log style holds news, reminders, requests and the AI activity log. A thin glowing route and radar rings come from the network HUD references.</p></div>
+  </div>
+</section>
+
+<section id="map">
+  <p class="eyebrow">Live prototype · real renderer, demo-shaped data</p>
+  <h2>The map</h2>
+  <p class="lede">This runs on <code>force-graph</code>, the canvas engine inside <code>react-force-graph-2d</code>, with custom painters and layout forces. It's the code G1 would build on. Hover or click a star, try <b>Reach → Sergey Brin</b>, and switch star colors between value and domain to compare.</p>
+
+  <div class="stage">
+    <div class="map" id="mainMap">
+      <canvas class="stars"></canvas>
+      <div class="graph"></div>
+      <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      <div class="hud hud-tl">
+        <div class="title">TELA · MY MAP</div>
+        <div id="hudStats"></div>
+      </div>
+      <div class="hud hud-tr">
+        <div class="seg" role="group" aria-label="Star color">
+          <button data-mode="value" class="on">Stars: value</button><button data-mode="domain">Stars: domain</button>
+        </div>
+        <button class="btn" id="reachBtn">Reach → Sergey Brin</button>
+        <button class="btn ghost" id="fitBtn" title="Fit to view">Fit</button>
+      </div>
+      <div class="hud hud-bl">
+        <div>Value <span class="ramp"></span> 0.5 → 10 · closer &amp; brighter = stronger</div>
+        <div class="legend-shapes">
+          <span><svg width="10" height="10"><circle cx="5" cy="5" r="3" fill="#e2b65a"/></svg> person</span>
+          <span><svg width="14" height="14"><circle cx="7" cy="7" r="5.5" fill="#0b1120" stroke="#e2b65a" stroke-width="1.4"/></svg> on Tela</span>
+          <span><svg width="14" height="14" viewBox="-7 -7 14 14"><polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="#0b1120" stroke="#b39a5c" stroke-width="1.3"/></svg> place</span>
+          <span><svg width="14" height="14" viewBox="-7 -7 14 14"><rect x="-4.2" y="-4.2" width="8.4" height="8.4" transform="rotate(45)" fill="#0b1120" stroke="#e8f0ff" stroke-width="1.3"/></svg> public figure</span>
+          <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#6b7590" stroke-dasharray="2 2"/></svg> faint</span>
+        </div>
+      </div>
+      <div class="hud hud-br">Scroll to zoom · drag to pan · click a star</div>
+      <div class="tip" id="tip"></div>
+    </div>
+
+    <aside class="panel">
+      <div class="tabs">
+        <button class="tab on" data-tab="feed">FEED<span class="dot"></span></button>
+        <button class="tab" data-tab="node">NODE</button>
+        <button class="tab" data-tab="reach">REACH</button>
+      </div>
+      <div class="pbody" id="pbody"></div>
+      <div class="pfoot"><span id="aiStatus">⚡ ON-DEVICE AI READY</span><span>REAL WORLD</span></div>
+    </aside>
+  </div>
+</section>
+
+<section id="style">
+  <p class="eyebrow">Style tile</p>
+  <h2>Color, type and states</h2>
+  <p class="lede">Dark only for the hackathon. One warm accent (lit gold) means strength and "lit". Domain tints stay cool and low-alpha so they never compete with the stars. Coral is reserved for news that needs you.</p>
+
+  <h3>Value ramp (star color)</h3>
+  <div class="rampbig"></div>
+  <div class="ticks"><span>0.5 LinkedIn</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10 lit</span></div>
+
+  <h3 style="margin-top:26px">Palette</h3>
+  <div class="swatches">
+    <div class="sw"><i style="background:#05070d;border-bottom:1px solid var(--line)"></i><div><b>Night</b><code>#05070D</code><span>Background</span></div></div>
+    <div class="sw"><i style="background:#0a0f1c"></i><div><b>Panel</b><code>#0A0F1C</code><span>HUD panels, cards</span></div></div>
+    <div class="sw"><i style="background:#ffd274"></i><div><b>Lit gold</b><code>#FFD274</code><span>Strength, you, the route</span></div></div>
+    <div class="sw"><i style="background:#ff6b5b"></i><div><b>Coral</b><code>#FF6B5B</code><span>News badge, alerts</span></div></div>
+    <div class="sw"><i style="background:#8ff0c8"></i><div><b>On-device</b><code>#8FF0C8</code><span>⚡ inference badge</span></div></div>
+    <div class="sw"><i style="background:#a9c8ff"></i><div><b>Cloud</b><code>#A9C8FF</code><span>☁ inference badge</span></div></div>
+    <div class="sw"><i style="background:#f08a9b"></i><div><b>Family</b><code>#F08A9B</code><span>Sector tint</span></div></div>
+    <div class="sw"><i style="background:#a994ff"></i><div><b>Friends</b><code>#A994FF</code><span>Sector tint</span></div></div>
+    <div class="sw"><i style="background:#4fd1c5"></i><div><b>Work</b><code>#4FD1C5</code><span>Sector tint</span></div></div>
+    <div class="sw"><i style="background:#73b7ff"></i><div><b>Community</b><code>#73B7FF</code><span>Sector tint</span></div></div>
+    <div class="sw"><i style="background:#6b7590"></i><div><b>Faint</b><code>#6B7590</code><span>Requests, unlit</span></div></div>
+    <div class="sw"><i style="background:#e8ecf5"></i><div><b>Ink</b><code>#E8ECF5</code><span>Text (17:1 on Night)</span></div></div>
+  </div>
+
+  <h3 style="margin-top:26px">Node states</h3>
+  <div class="states" id="states"></div>
+
+  <h3 style="margin-top:26px">Lines</h3>
+  <div class="edges">
+    <div class="card"><svg viewBox="0 0 200 34"><line x1="8" y1="17" x2="192" y2="17" stroke="#a994ff" stroke-opacity=".55" stroke-width="1.2"/></svg><b>Constellation</b><p>You or a place to a person, domain tint, brighter with value</p></div>
+    <div class="card"><svg viewBox="0 0 200 34"><line x1="8" y1="17" x2="192" y2="17" stroke="#96a0b9" stroke-opacity=".4" stroke-width="1"/></svg><b>Bridge</b><p>Two of your people know each other (grey, like skill-map bridges)</p></div>
+    <div class="card"><svg viewBox="0 0 200 34"><line x1="8" y1="17" x2="192" y2="17" stroke="#6b7590" stroke-width="1.2" stroke-dasharray="4 4"/></svg><b>Faint</b><p>Pending request: dashed and unlit until approved</p></div>
+    <div class="card"><svg viewBox="0 0 200 34"><line x1="8" y1="17" x2="192" y2="17" stroke="#ffc45a" stroke-opacity=".25" stroke-width="8" stroke-linecap="round"/><line x1="8" y1="17" x2="192" y2="17" stroke="#ffe296" stroke-width="2"/><circle cx="120" cy="17" r="3" fill="#fff6d8"/></svg><b>Route</b><p>Lit hop with particles flowing toward the target</p></div>
+    <div class="card"><svg viewBox="0 0 200 34"><rect x="62" y="8" width="76" height="18" rx="5" fill="#0b1120" stroke="#ffd474" stroke-opacity=".5"/><text x="100" y="21" fill="#ffd474" font-family="Consolas, monospace" font-size="10" text-anchor="middle" font-weight="700">STRONG</text></svg><b>Hop band</b><p>Other people's ratings stay private; you see a band</p></div>
+  </div>
+
+  <h3 style="margin-top:26px">Type</h3>
+  <div class="type">
+    <div class="card spec-sans"><span class="k">UI · Inter (OFL, self-hosted)</span><div class="big">Frances opened her bakery</div><p>Names, sentences, buttons. 13–15px body, 600–680 weight for names.</p></div>
+    <div class="card spec-mono"><span class="k">HUD · JetBrains Mono (OFL)</span><div class="big">REACH 50% · 4 HOPS</div><p>Labels, numbers, bands, sector names. Uppercase with wide tracking, like a game HUD.</p></div>
+  </div>
+</section>
+
+<section id="screens">
+  <p class="eyebrow">Screens</p>
+  <h2>Onboarding gate and mobile</h2>
+  <p class="lede">Nothing opens until the four required fields are in. The interesting fact is structured on-device the moment you type it, so the first thing a judge sees is the hybrid AI at work. On a phone the map stays full-screen and the node card becomes a bottom sheet.</p>
+  <div class="screens">
+    <div class="onb" id="onb">
+      <canvas class="stars"></canvas>
+      <div class="onb-card">
+        <p class="eyebrow" style="margin:0">Before your map opens</p>
+        <h3>Light your star</h3>
+        <p class="muted" style="margin:0">Four things, about a minute. Confirmed connections see your name and your fact. Date of birth and email stay private.</p>
+        <div class="steps"><i></i><i></i><i></i><i></i></div>
+        <div class="field"><label>Name <span class="verified">from Google</span></label><div class="in">Sam Rivera</div></div>
+        <div class="field"><label>Date of birth <span>private</span></label><div class="in">1994-06-12</div></div>
+        <div class="field"><label>Email <span class="verified">✓ verified</span></label><div class="in">sam.rivera@example.com</div></div>
+        <div class="field"><label>One interesting fact about you <span style="color:var(--gold)">required</span></label>
+          <div class="in fact">I sailed solo from San Francisco to Hawaii</div>
+          <div class="parsed"><span class="ai dev"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1v2M10 1v2M6 13v2M10 13v2M1 6h2M1 10h2M13 6h2M13 10h2" stroke="currentColor" stroke-width="1.4"/></svg>ON-DEVICE</span><span class="pill">fact</span><span class="pill">solo sailing</span><span class="pill">hobbies</span></div>
+        </div>
+        <button class="cta">Open my map</button>
+        <div class="gate">Map, Reach, News and Inbox stay locked until these four are filled in.</div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="screen" id="phone">
+        <canvas class="stars"></canvas>
+        <div class="graph"></div>
+        <div class="m-top">TELA <span>REAL WORLD</span></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><b>Frances Kernighan</b><span class="member">ON TELA</span><div class="muted" style="font-size:12px">Close friend · your value 8</div></div>
+            <span class="tag news">NEWS 1</span>
+          </div>
+          <div class="suggest" style="margin-top:10px;padding:10px">
+            <div class="q">Suggested trait <span class="ai dev">ON-DEVICE</span></div>
+            <div class="tx" style="font-size:14px">Frances owns a bakery <em>as of 11/24/2026</em></div>
+            <div class="row" style="margin-top:8px"><button class="btn sm">Add trait</button><button class="btn ghost sm">Edit</button><button class="btn ghost sm">Dismiss</button></div>
+          </div>
+        </div>
+        <div class="tabbar"><span class="on">MAP</span><span>REACH</span><span>NEWS</span><span>INBOX</span><span>ME</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="renderer">
+  <p class="eyebrow">Renderer decision</p>
+  <h2>react-force-graph-2d, behind a <code>GraphView</code> interface</h2>
+  <p class="lede">A personal map is tens to a few hundred stars (the LinkedIn branch collapses into one node), so canvas 2D with cached glow sprites is plenty. Custom art and route animation are what matter, and that's where it's fastest to build. If a future view needs 10k+ nodes, Sigma.js slots in behind the same interface.</p>
+  <table>
+    <thead><tr><th>Option (Nov 2026)</th><th>Custom node art (glow, medallions, badges)</th><th>Route animation</th><th>Rings + sectors layout</th><th>Scale at 60 fps</th><th>Fit for us</th></tr></thead>
+    <tbody>
+      <tr class="pick"><td><b>react-force-graph-2d 1.29</b><br><span class="muted">force-graph 1.52, Canvas 2D, d3-force</span></td><td class="y">Full: per-node canvas painter (this page)</td><td class="y">Easy: custom link painter + particles</td><td class="y">Custom d3 forces (this page)</td><td class="m">~2–3k nodes</td><td class="y"><b>Pick.</b> React 19 OK (peer <code>*</code>), fastest to build</td></tr>
+      <tr><td><b>Sigma.js 4.0</b><br><span class="muted">WebGL, graphology, @react-sigma 6</span></td><td class="m">Needs custom WebGL node programs</td><td class="m">Manual, via reducers and the render loop</td><td class="m">Precompute positions</td><td class="y">10k+ nodes</td><td class="m">Escape hatch for huge graphs</td></tr>
+      <tr><td><b>PixiJS 8</b><br><span class="muted">WebGL scene graph, @pixi/react 9</span></td><td class="y">Most game-like (filters, sprites)</td><td class="y">Full control</td><td class="m">Bring our own simulation</td><td class="y">10k+ sprites</td><td class="n">We'd build pan, zoom and hit-testing ourselves; too slow for the deadline</td></tr>
+      <tr><td><b>Cytoscape.js 3.35</b><br><span class="muted">Canvas, stylesheet-driven</span></td><td class="n">Stylesheet shapes, hard to make look like a game</td><td class="m">Animations API</td><td class="y">Many layouts</td><td class="m">~5k</td><td class="n">Looks like a diagram, not a sky</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="decide">
+  <p class="eyebrow">For your approval</p>
+  <h2>Decide, then G1 starts</h2>
+  <div class="decide">
+    <div class="card"><div><b>Direction: "Constellation".</b> Dark star field, lit-gold strength, HUD side panel, octagon you, hexagon places, diamond public figures.<div class="alt">Alternative: a lighter "atlas" look. Not recommended; it loses the game feel you asked for.</div></div></div>
+    <div class="card"><div><b>Encoding: stars = value, sky = domain.</b> Star color and distance show value. Sector, tint, lines and labels show domain.<div class="alt">Alternative: stars colored by domain (try the toggle on the map). Then value would rest on distance and size alone.</div></div></div>
+    <div class="card"><div><b>Sectors: Family · Friends · Work · Community.</b> Places sit inside their sector. Community holds events, schools and clubs.<div class="alt">Alternative: let the user name and reorder sectors (post-hackathon).</div></div></div>
+    <div class="card"><div><b>Renderer: react-force-graph-2d</b> behind a <code>GraphView</code> component, with this page's painters and forces as the starting code.<div class="alt">Alternative: Sigma.js, if you expect very large maps soon.</div></div></div>
+    <div class="card"><div><b>Type: Inter + JetBrains Mono</b>, both open-source (OFL) and self-hosted. Icons from Lucide (ISC). All art is original; nothing from the reference games.<div class="alt">Alternative: Geist + Geist Mono (also OFL).</div></div></div>
+    <div class="card"><div><b>Dark only</b> for the hackathon. Text contrast checked (ink 17:1, muted labels ≥ 4.5:1).<div class="alt">A light theme can come later. The tokens are set up for it.</div></div></div>
+  </div>
+</section>
+
+<footer>
+  Prototype data is the planned demo world: pioneer-homage synthetic people and Sergey Brin as a public figure with public information only. Engine: force-graph (MIT, vendored). This page uses system fonts as stand-ins for Inter and JetBrains Mono.
+</footer>
+
+<script src="vendor/force-graph.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ================= tokens ================= */
+const SANS = getComputedStyle(document.documentElement).getPropertyValue('--sans').trim();
+const MONO = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim();
+const DOMAINS = {
+  family:    { label: 'FAMILY',    color: '#f08a9b', angle: -135 },
+  friends:   { label: 'FRIENDS',   color: '#a994ff', angle: -45 },
+  work:      { label: 'WORK',      color: '#4fd1c5', angle: 45 },
+  community: { label: 'COMMUNITY', color: '#73b7ff', angle: 135 },
+};
+const VALUE_STOPS = [[0.5, '#3f4659'], [2, '#4d556b'], [4, '#7a7560'], [6, '#b39a5c'], [7.5, '#e2b65a'], [9, '#ffd474'], [10, '#fff0c2']];
+const BAND_COLORS = { strong: [255, 212, 116], good: [159, 214, 255], fair: [195, 179, 255], weak: [255, 139, 122] };
+const GOLD = [255, 210, 116], LIT = [255, 240, 194], CORAL = [255, 107, 91], FAINT = [107, 117, 144], QUIET = [84, 92, 112];
+const R0 = 74, RK = 36;
+const SKY = () => ringR(0.5) + 34;
+const ringR = (v) => R0 + (10 - v) * RK;
+const deg = (d) => (d * Math.PI) / 180;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+
+const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const STOPS = VALUE_STOPS.map(([v, h]) => [v, hexRgb(h)]);
+function valueRgb(v) {
+  if (v <= STOPS[0][0]) return STOPS[0][1];
+  for (let i = 1; i < STOPS.length; i++) {
+    const [v1, c1] = STOPS[i];
+    if (v <= v1) { const [v0, c0] = STOPS[i - 1]; const t = (v - v0) / (v1 - v0); return c0.map((x, k) => Math.round(x + (c1[k] - x) * t)); }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
+const bandOf = (s) => (s >= 8 ? 'strong' : s >= 6 ? 'good' : s >= 4 ? 'fair' : 'weak');
+
+/* ================= demo-shaped data ================= */
+const PEOPLE = [
+  // family
+  { id: 'hedy', name: 'Hedy', rel: 'Mom', domain: 'family', value: 10, tela: true, traits: ['Loves Sunday calls', 'Allergic to lilies', 'Keeps every birthday card'] },
+  { id: 'vint', name: 'Vint', rel: 'Dad', domain: 'family', value: 9.5, tela: true, traits: ['Restores old radios', 'Hates surprise parties'] },
+  { id: 'ada', name: 'Ada', rel: 'Sister', domain: 'family', value: 9, tela: true, major: true, traits: ['Climbs every weekend', 'Collects fountain pens'] },
+  { id: 'evelyn', name: 'Grandma Evelyn', rel: 'Grandmother', domain: 'family', value: 8, traits: ['Best rhubarb pie in the state'] },
+  { id: 'reunion', name: 'Family reunion 2025', kind: 'place', ptype: 'event', domain: 'family', value: 6 },
+  { id: 'douglas', name: 'Uncle Douglas', rel: 'Uncle', domain: 'family', value: 5, place: 'reunion' },
+  { id: 'ken', name: 'Cousin Ken', rel: 'Cousin', domain: 'family', value: 4.5, place: 'reunion', quiet: true },
+  // friends
+  { id: 'linus', name: 'Linus Engelbart', rel: 'Great friend', domain: 'friends', value: 9, tela: true, place: 'hack', direct: true, traits: ['We shipped 4 hackathon projects together', 'Hates long meetings', 'Send him obscure sci-fi'] },
+  { id: 'frances', name: 'Frances Kernighan', rel: 'Close friend', domain: 'friends', value: 8, tela: true, news: true, traits: ['Loves frosting', 'Allergic to walnuts', 'Always wanted her own shop'], history: ['Pastry chef at Crumb & Co.'] },
+  { id: 'katherine', name: 'Katherine Wirth', rel: 'Close friend', domain: 'friends', value: 7.5, tela: true, reminder: '7d', traits: ['Loves blue hydrangeas', 'Reads on trains'] },
+  { id: 'yukihiro', name: 'Yukihiro Codd', rel: 'Friend', domain: 'friends', value: 6.5, tela: true, traits: ['Makes his own ramen'] },
+  { id: 'edsger', name: 'Edsger Liskov', rel: 'Friend', domain: 'friends', value: 6, traits: ['Hates spiders'] },
+  { id: 'bjarne', name: 'Bjarne Hamming', rel: 'Friend', domain: 'friends', value: 5 },
+  { id: 'niklaus', name: 'Niklaus Perlis', rel: 'Friend', domain: 'friends', value: 4.5, quiet: true },
+  { id: 'anita', name: 'Anita Ritchie', rel: 'Acquaintance', domain: 'friends', value: 3, quiet: true },
+  // work
+  { id: 'northwind', name: 'Northwind Labs', kind: 'place', ptype: 'work', domain: 'work', value: 7, rel: 'Your company' },
+  { id: 'radia', name: 'Radia Knuth', rel: 'Coworker', domain: 'work', value: 7, tela: true, place: 'northwind', direct: true, traits: ['Ex-VC, still angel invests'] },
+  { id: 'fernando', name: 'Fernando Hamilton', rel: 'Coworker', domain: 'work', value: 6, tela: true, place: 'northwind' },
+  { id: 'sophie', name: 'Sophie Kahn', rel: 'Coworker', domain: 'work', value: 5.5, place: 'northwind' },
+  { id: 'mary', name: 'Mary Sutherland', rel: 'Mentor', domain: 'work', value: 6.5, tela: true },
+  { id: 'raj', name: 'Raj Selfridge', rel: 'Client', domain: 'work', value: 4 },
+  { id: 'lambda', name: 'Lambda Systems', kind: 'place', ptype: 'work', domain: 'work', value: 4, rel: 'Previous job' },
+  { id: 'kristen', name: 'Kristen Dahl', rel: 'Former coworker', domain: 'work', value: 3.5, place: 'lambda' },
+  { id: 'john', name: 'John Nygaard', rel: 'Former coworker', domain: 'work', value: 3, place: 'lambda', quiet: true },
+  { id: 'linkedin', name: 'LinkedIn', kind: 'linkedin', domain: 'work', value: 0.5, count: 312, rel: '312 connections, not drawn' },
+  { id: 'ivan', name: 'Ivan Goldberg', kind: 'faint', domain: 'work', value: 2.5, rel: 'Has you on their map' },
+  // community
+  { id: 'hack', name: 'Hack the Bay 2024', kind: 'place', ptype: 'event', domain: 'community', value: 7, rel: 'Where you met Linus' },
+  { id: 'grady', name: 'Grady Hopper', rel: 'Hackathon teammate', domain: 'community', value: 5, tela: true, place: 'hack' },
+  { id: 'neurips', name: 'NeurIPS 2025', kind: 'place', ptype: 'event', domain: 'community', value: 4 },
+  { id: 'shafi', name: 'Shafi Conway', rel: 'Met once', domain: 'community', value: 3, place: 'neurips' },
+  { id: 'stanford', name: 'Stanford', kind: 'place', ptype: 'school', domain: 'community', value: 5 },
+  { id: 'leonard', name: 'Leonard Hopper', rel: 'Classmate', domain: 'community', value: 4, place: 'stanford' },
+  { id: 'jean', name: 'Jean Postel', kind: 'faint', domain: 'community', value: 2.5, rel: 'Has you on their map' },
+  { id: 'lynn', name: 'Lynn Backus', kind: 'faint', domain: 'friends', value: 2, rel: 'Has you on their map' },
+];
+const BRIDGES = [['hedy', 'vint'], ['vint', 'ada'], ['hedy', 'ada'], ['hedy', 'evelyn'], ['linus', 'frances'], ['frances', 'katherine'], ['linus', 'radia'], ['katherine', 'ada'], ['yukihiro', 'edsger'], ['mary', 'radia']];
+
+const ROUTES = [
+  { pct: 50, via: 'linus', hops: [
+      { id: 'linus', yours: 9 },
+      { id: 'grace', name: 'Grace Lamport', rel: 'Linus’s close friend · early Google engineer, angel investor', band: 'strong' },
+      { id: 'dennis', name: 'Dennis Shannon', rel: 'Grace’s tech lead at early Google', band: 'strong' },
+      { id: 'sergey', band: 'strong' }],
+    weakest: 'Linus → Grace is the weakest hop, and it’s still strong' },
+  { pct: 32, via: 'hedy', hops: [
+      { id: 'hedy', yours: 10 },
+      { id: 'margaret', name: 'Margaret Cerf', rel: 'Mom’s college roommate', band: 'good' },
+      { id: 'alan', name: 'Alan Kleinrock', rel: 'Margaret’s son · Google engineer', band: 'strong' },
+      { id: 'barbara', name: 'Barbara Thompson', rel: 'Alan’s director at Google', band: 'good' },
+      { id: 'sergey', band: 'strong' }],
+    weakest: 'Five hops, but every one is good or better' },
+  { pct: 19, via: 'radia', hops: [
+      { id: 'radia', yours: 7 },
+      { id: 'whitfield', name: 'Whitfield Allen', rel: 'Radia’s former VC partner', band: 'good' },
+      { id: 'judea', name: 'Judea Minsky', rel: 'Stanford professor', band: 'good' },
+      { id: 'sergey', band: 'fair' }],
+    weakest: 'Judea → Sergey is only fair' },
+];
+const SERGEY = { id: 'sergey', name: 'Sergey Brin', kind: 'entity', rel: 'Public figure · co-founder, Google' };
+
+/* which labels show at the default zoom (the layout keeps these from overlapping) */
+function labelText(n) {
+  if (n.kind === 'person' && n.domain === 'family' && !/\s/.test(n.name)) return `${n.name} · ${n.rel}`;
+  return n.name;
+}
+function labelByDefault(n, small) {
+  if (n.kind === 'you' || n.kind === 'faint' || n.kind === 'linkedin') return false;
+  if (small) return n.value >= 8;
+  return n.kind === 'place' || n.kind === 'entity' || n.kind === 'other' || n.tela || n.value >= 7.5;
+}
+
+function buildData(withRoutes, small = false) {
+  const nodes = [{ id: 'you', name: 'You', kind: 'you', value: 10, fx: 0, fy: 0, x: 0, y: 0 }];
+  const byId = {};
+  for (const p of PEOPLE) {
+    const n = { kind: 'person', ...p, traits: [...(p.traits || [])], history: [...(p.history || [])] };
+    nodes.push(n); byId[n.id] = n;
+  }
+  // layout targets: radius from value, angle from sector (+ place cluster)
+  for (const n of nodes) {
+    if (n.kind === 'you') continue;
+    const d = DOMAINS[n.domain];
+    let ang = d.angle + (hash(n.id) - 0.5) * 70;
+    if (n.place && byId[n.place]) {
+      const pl = byId[n.place];
+      const plAng = d.angle + (hash(pl.id) - 0.5) * 70;
+      ang = plAng + (hash(n.id + 'p') - 0.5) * 26;
+    }
+    n.ang = deg(ang);
+    const r = n.kind === 'linkedin' ? ringR(0.5) + 6 : ringR(n.value);
+    n.tr = r;
+    n.tx = Math.cos(n.ang) * r; n.ty = Math.sin(n.ang) * r;
+    n.label = labelText(n);
+    // label box in graph units at the default zoom (≈0.7 desktop, ≈0.5 phone)
+    n.lw = labelByDefault(n, small) ? (n.label.length * 5.6 + 6) / (small ? 0.5 : 0.7) : 0;
+    n.x = n.tx * 0.25 + (hash(n.id + 'x') - 0.5) * 20; n.y = n.ty * 0.25 + (hash(n.id + 'y') - 0.5) * 20;
+  }
+  const links = [];
+  for (const n of nodes) {
+    if (n.kind === 'you') continue;
+    if (n.kind === 'faint') { links.push({ source: 'you', target: n.id, kind: 'faint', domain: n.domain }); continue; }
+    if (n.kind === 'linkedin') { links.push({ source: 'you', target: n.id, kind: 'linkedin', domain: n.domain }); continue; }
+    if (n.place) links.push({ source: n.place, target: n.id, kind: 'place', domain: n.domain });
+    if (!n.place || n.direct || n.value >= 7) links.push({ source: 'you', target: n.id, kind: 'you', domain: n.domain });
+  }
+  for (const [a, b] of BRIDGES) links.push({ source: a, target: b, kind: 'bridge' });
+
+  if (withRoutes) {
+    const extra = { ...SERGEY, hidden: true, x: 0, y: 0, fx: 0, fy: 0 };
+    nodes.push(extra);
+    ROUTES.forEach((rt, ri) => {
+      let prev = 'you';
+      rt.hops.forEach((h, hi) => {
+        if (hi > 0 && h.id !== 'sergey') nodes.push({ id: h.id, name: h.name, rel: h.rel, kind: 'other', degree: hi + 1, route: ri, hidden: true, x: 0, y: 0, fx: 0, fy: 0 });
+        links.push({ source: prev, target: h.id, kind: 'route', route: ri, hop: hi, band: h.band, yours: h.yours });
+        prev = h.id;
+      });
+    });
+  }
+  return { nodes, links };
+}
+
+/* ================= painters ================= */
+const sprites = new Map();
+function glowSprite(c) {
+  const key = c.join(',');
+  let s = sprites.get(key);
+  if (s) return s;
+  s = document.createElement('canvas'); s.width = s.height = 128;
+  const g = s.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, rgba(c, 0.85)); grd.addColorStop(0.22, rgba(c, 0.32)); grd.addColorStop(0.55, rgba(c, 0.08)); grd.addColorStop(1, rgba(c, 0));
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  sprites.set(key, s); return s;
+}
+function glow(ctx, x, y, r, c, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= a; ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(glowSprite(c), x - r, y - r, r * 2, r * 2); ctx.restore();
+}
+function poly(ctx, x, y, r, sides, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) { const a = rot + (i * 2 * Math.PI) / sides; const px = x + r * Math.cos(a), py = y + r * Math.sin(a); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.closePath();
+}
+function glyph(ctx, type, x, y, s, color) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = s * 0.13; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+  if (type === 'work') {
+    ctx.rect(x - s * 0.5, y - s * 0.22, s, s * 0.62);
+    ctx.moveTo(x - s * 0.17, y - s * 0.22); ctx.lineTo(x - s * 0.17, y - s * 0.4); ctx.lineTo(x + s * 0.17, y - s * 0.4); ctx.lineTo(x + s * 0.17, y - s * 0.22);
+  } else if (type === 'event') {
+    ctx.rect(x - s * 0.45, y - s * 0.32, s * 0.9, s * 0.78);
+    ctx.moveTo(x - s * 0.45, y - s * 0.08); ctx.lineTo(x + s * 0.45, y - s * 0.08);
+    ctx.moveTo(x - s * 0.2, y - s * 0.48); ctx.lineTo(x - s * 0.2, y - s * 0.22); ctx.moveTo(x + s * 0.2, y - s * 0.48); ctx.lineTo(x + s * 0.2, y - s * 0.22);
+  } else if (type === 'school') {
+    ctx.moveTo(x - s * 0.55, y - s * 0.12); ctx.lineTo(x, y - s * 0.4); ctx.lineTo(x + s * 0.55, y - s * 0.12); ctx.lineTo(x, y + s * 0.16); ctx.closePath();
+    ctx.moveTo(x - s * 0.3, y + s * 0.02); ctx.lineTo(x - s * 0.3, y + s * 0.3); ctx.quadraticCurveTo(x, y + s * 0.5, x + s * 0.3, y + s * 0.3); ctx.lineTo(x + s * 0.3, y + s * 0.02);
+  } else {
+    ctx.moveTo(x - s * 0.5, y); ctx.lineTo(x, y - s * 0.45); ctx.lineTo(x + s * 0.5, y);
+    ctx.moveTo(x - s * 0.34, y - s * 0.12); ctx.lineTo(x - s * 0.34, y + s * 0.42); ctx.lineTo(x + s * 0.34, y + s * 0.42); ctx.lineTo(x + s * 0.34, y - s * 0.12);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function radiusOf(n) {
+  switch (n.kind) {
+    case 'you': return 24;
+    case 'place': return 14;
+    case 'linkedin': return 12;
+    case 'entity': return 16;
+    case 'other': return 11;
+    case 'faint': return 7;
+    default: return n.tela ? 8.4 + n.value * 0.55 : 3 + n.value * 0.38;
+  }
+}
+function initials(name) { return name.replace(/^(Grandma|Uncle|Cousin)\s+/, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(); }
+
+function makePainter(st) {
+  const now = () => performance.now();
+  const colorOf = (n) => {
+    if (n.kind === 'you') return GOLD;
+    if (n.kind === 'faint') return FAINT;
+    if (n.kind === 'entity') return [232, 240, 255];
+    if (n.kind === 'other') return [214, 224, 244];
+    if (n.quiet) return QUIET;
+    if (n.kind === 'linkedin') return valueRgb(1.2);
+    return st.colorMode === 'value' ? valueRgb(n.value) : hexRgb(DOMAINS[n.domain].color);
+  };
+  const reachElapsed = () => (st.reach ? now() - st.reach.start : 0);
+  const HOP_MS = 560;
+  const chainOf = () => (st.reach ? ['you', ...ROUTES[st.reach.route].hops.map((h) => h.id)] : []);
+  function alphaOf(n) {
+    if (!st.reach) return n.hidden ? 0 : n.quiet ? 0.55 : 1;
+    const chain = chainOf(); const idx = chain.indexOf(n.id);
+    if (idx < 0) return n.hidden ? 0 : 0.13;
+    if (idx <= 1) return 1;
+    const a = clamp((reachElapsed() - (idx - 0.25) * HOP_MS) / (0.35 * HOP_MS));
+    return a * (n.kind === 'entity' ? 1 : Math.max(0.62, 1 - (idx - 2) * 0.12));
+  }
+  function hopProgress(hop) { return clamp((reachElapsed() - hop * HOP_MS) / HOP_MS); }
+
+  function paintNode(n, ctx, k) {
+    const a = alphaOf(n);
+    if (a <= 0.01) return;
+    const t = now(), r = radiusOf(n), c = colorOf(n), x = n.x, y = n.y;
+    const vNorm = n.kind === 'you' ? 1 : clamp((n.value || 3) / 10);
+    ctx.save(); ctx.globalAlpha = a;
+    if (n.kind === 'you') {
+      glow(ctx, x, y, 70, GOLD, 0.55 + 0.1 * Math.sin(t / 900));
+      poly(ctx, x, y, r, 8, Math.PI / 8); ctx.fillStyle = '#120d04'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = rgba(GOLD, 1); ctx.stroke();
+      poly(ctx, x, y, r - 4.5, 8, Math.PI / 8); ctx.lineWidth = 0.9; ctx.strokeStyle = rgba(GOLD, 0.6); ctx.stroke();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t / 9000);
+      ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(0, 0, r + 8, 0, Math.PI * 2); ctx.strokeStyle = rgba(GOLD, 0.45); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      ctx.fillStyle = rgba(LIT, 1); ctx.font = `700 ${10.5}px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('YOU', x, y + 0.5);
+    } else if (n.kind === 'place') {
+      glow(ctx, x, y, r * 3.4, c, 0.25 + 0.45 * vNorm);
+      poly(ctx, x, y, r, 6, Math.PI / 6); ctx.fillStyle = '#0b1120'; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = rgba(c, 1); ctx.stroke();
+      glyph(ctx, n.ptype, x, y, r * 0.95, rgba(c, 1));
+    } else if (n.kind === 'linkedin') {
+      ctx.beginPath(); ctx.roundRect(x - r, y - r, r * 2, r * 2, 4); ctx.fillStyle = '#0b1120'; ctx.fill(); ctx.lineWidth = 1.1; ctx.strokeStyle = rgba(c, 1); ctx.stroke();
+      ctx.fillStyle = rgba(c, 1); ctx.font = `700 ${9}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('in', x, y + 0.5);
+      ctx.font = `700 ${7}px ${MONO}`; ctx.fillStyle = 'rgba(167,177,200,.9)'; ctx.fillText(String(n.count), x + r + 9, y - r + 2);
+    } else if (n.kind === 'entity') {
+      glow(ctx, x, y, 60, [235, 242, 255], 0.55);
+      poly(ctx, x, y, r * 1.15, 4, 0); ctx.fillStyle = '#0b1120'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(240,246,255,1)'; ctx.stroke();
+      poly(ctx, x, y, r * 0.55, 4, 0); ctx.fillStyle = 'rgba(240,246,255,.9)'; ctx.fill();
+    } else if (n.kind === 'other') {
+      glow(ctx, x, y, r * 3, c, 0.35);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#0b1120'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = rgba(c, 0.95); ctx.stroke();
+      ctx.fillStyle = rgba(c, 0.95); ctx.font = `700 ${6.2}px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(initials(n.name), x, y + 0.3);
+    } else if (n.kind === 'faint') {
+      ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.lineWidth = 1.1; ctx.strokeStyle = rgba(FAINT, 1); ctx.stroke(); ctx.setLineDash([]);
+    } else if (n.tela) {
+      glow(ctx, x, y, r * (2.4 + 2.4 * vNorm), c, 0.25 + 0.6 * vNorm);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#0b1120'; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = rgba(c, 1); ctx.stroke();
+      if (n.value >= 8 && !n.quiet) { ctx.beginPath(); ctx.arc(x, y, r + 2.6, 0, Math.PI * 2); ctx.lineWidth = 0.7; ctx.strokeStyle = rgba(c, 0.45); ctx.stroke(); }
+      ctx.fillStyle = rgba(c, 1); ctx.font = `700 ${r * 0.78}px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(initials(n.name), x, y + 0.4);
+    } else {
+      glow(ctx, x, y, r * (3 + 3.2 * vNorm), c, 0.3 + 0.6 * vNorm);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = rgba(c, 1); ctx.fill();
+      if (n.value >= 8) { ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fill(); }
+    }
+    // badges
+    if (!st.reach) {
+      const unreadNews = n.news && !st.read.has(n.id);
+      if (unreadNews || n.major) {
+        const p = (t % 1800) / 1800;
+        ctx.beginPath(); ctx.arc(x, y, r + 3 + p * 14, 0, Math.PI * 2); ctx.lineWidth = 1.2; ctx.strokeStyle = rgba(CORAL, 0.55 * (1 - p)); ctx.stroke();
+        const bx = x + r * 0.78, by = y - r * 0.78;
+        ctx.beginPath(); ctx.arc(bx, by, 3.4, 0, Math.PI * 2); ctx.fillStyle = rgba(CORAL, 1); ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = '#0b1120'; ctx.stroke();
+      }
+      if (n.reminder) {
+        const bx = x + r + 2, by = y + r - 1; ctx.font = `700 ${6.5}px ${MONO}`; const w = ctx.measureText(n.reminder).width + 6;
+        ctx.beginPath(); ctx.roundRect(bx, by - 5, w, 10, 3); ctx.fillStyle = rgba(GOLD, 0.95); ctx.fill();
+        ctx.fillStyle = '#1a1205'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(n.reminder, bx + 3, by + 0.3);
+      }
+    }
+    if (n === st.selected || n === st.hover) {
+      ctx.beginPath(); ctx.arc(x, y, r + (n.kind === 'you' ? 12 : 5.5), 0, Math.PI * 2); ctx.lineWidth = 1.2 / Math.sqrt(k); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke();
+    }
+    // label (level of detail)
+    const inRoute = st.reach && chainOf().includes(n.id);
+    const show = n.kind !== 'you' && !n.__tile && (k > (st.small ? 1.1 : 1.5) || labelByDefault(n, st.small) || n === st.hover || n === st.selected || inRoute);
+    if (show) {
+      const fs = (st.small ? 10 : 11) / k;
+      ctx.font = `600 ${fs}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = n.kind === 'faint' ? 'rgba(140,150,175,.9)' : (n.value >= 6 || n.tela || n.kind !== 'person') ? 'rgba(226,231,242,.95)' : 'rgba(150,160,182,.95)';
+      ctx.fillText(n.label || labelText(n), x, y + r + (n.kind === 'entity' ? 6 : 3.5) + 1 / k);
+      if (n.kind === 'entity') { ctx.font = `700 ${8 / k}px ${MONO}`; ctx.fillStyle = 'rgba(200,212,236,.85)'; ctx.fillText('PUBLIC FIGURE', x, y + r + 6 + fs * 1.35); }
+    }
+    ctx.restore();
+  }
+
+  function paintLink(l, ctx, k) {
+    const s = l.source, t = l.target;
+    if (typeof s !== 'object' || typeof t !== 'object') return;
+    if (l.kind === 'route') return paintRoute(l, ctx, k);
+    let a, w, c;
+    if (l.kind === 'you') { a = 0.1 + 0.32 * clamp(t.value / 10); w = 0.9; c = hexRgb(DOMAINS[l.domain].color); }
+    else if (l.kind === 'place') { a = 0.45; w = 1.15; c = hexRgb(DOMAINS[l.domain].color); }
+    else if (l.kind === 'bridge') { a = 0.24; w = 0.8; c = [150, 160, 185]; }
+    else { a = 0.5; w = 1; c = FAINT; }
+    if (s.quiet || t.quiet) a *= 0.5;
+    if (st.reach) a *= 0.12;
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = rgba(c, 1); ctx.lineWidth = w / Math.max(0.7, k * 0.8);
+    if (l.kind === 'faint' || l.kind === 'linkedin') ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.restore();
+  }
+
+  function paintRoute(l, ctx, k) {
+    if (!st.reach || l.route !== st.reach.route) return;
+    const p = hopProgress(l.hop);
+    if (p <= 0) return;
+    const s = l.source, t = l.target, x2 = s.x + (t.x - s.x) * p, y2 = s.y + (t.y - s.y) * p;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,190,80,0.16)'; ctx.lineWidth = 9 / Math.sqrt(k); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,226,150,0.95)'; ctx.lineWidth = 2 / Math.sqrt(k); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(x2, y2); ctx.stroke();
+    const tm = now();
+    if (p < 1) glow(ctx, x2, y2, 22, [255, 232, 170], 1);
+    else for (let i = 0; i < 2; i++) { const q = ((tm / 1500) + i / 2 + l.hop * 0.17) % 1; glow(ctx, s.x + (t.x - s.x) * q, s.y + (t.y - s.y) * q, 11, [255, 236, 180], 0.95); }
+    ctx.restore();
+    if (p >= 1) {
+      const mx = (s.x + t.x) / 2, my = (s.y + t.y) / 2;
+      const text = l.yours != null ? `YOU · ${l.yours}` : l.band.toUpperCase();
+      const col = l.yours != null ? GOLD : BAND_COLORS[l.band];
+      const fs = 8.5 / k; ctx.save(); ctx.font = `700 ${fs}px ${MONO}`; const w = ctx.measureText(text).width + 10 / k, h = fs + 7 / k;
+      ctx.beginPath(); ctx.roundRect(mx - w / 2, my - h / 2, w, h, 4 / k);
+      ctx.fillStyle = l.yours != null ? rgba(GOLD, 0.95) : 'rgba(9,13,24,.92)'; ctx.fill();
+      ctx.lineWidth = 1 / k; ctx.strokeStyle = rgba(col, 0.7); ctx.stroke();
+      ctx.fillStyle = l.yours != null ? '#1a1205' : rgba(col, 1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, mx, my + 0.4 / k);
+      ctx.restore();
+    }
+  }
+
+  function paintBackdrop(ctx, k, nodes) {
+    ctx.save();
+    ctx.globalAlpha = st.reach ? 0.45 : 1;
+    const outer = ringR(0.5) + 34;
+    for (const key of Object.keys(DOMAINS)) {
+      const d = DOMAINS[key], c = hexRgb(d.color), a0 = deg(d.angle - 44), a1 = deg(d.angle + 44);
+      const grd = ctx.createRadialGradient(0, 0, ringR(9), 0, 0, outer);
+      grd.addColorStop(0, rgba(c, 0)); grd.addColorStop(0.55, rgba(c, 0.035)); grd.addColorStop(1, rgba(c, 0.075));
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, outer, a0, a1); ctx.closePath(); ctx.fillStyle = grd; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, outer, a0 + 0.02, a1 - 0.02); ctx.lineWidth = 2.2 / k; ctx.strokeStyle = rgba(c, 0.5); ctx.stroke();
+    }
+    for (const v of [10, 8, 6, 4, 2]) {
+      ctx.beginPath(); ctx.arc(0, 0, ringR(v), 0, Math.PI * 2); ctx.lineWidth = 1 / k;
+      ctx.setLineDash(v % 4 === 2 ? [] : [3 / k, 5 / k]); ctx.strokeStyle = 'rgba(140,165,220,0.13)'; ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for (let i = 0; i < 360; i += 3) {
+      const a = deg(i), long = i % 15 === 0, r1 = outer + 4, r2 = outer + (long ? 12 : 7);
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.lineWidth = 1 / k; ctx.strokeStyle = `rgba(140,165,220,${long ? 0.3 : 0.14})`; ctx.stroke();
+    }
+    for (const b of [-90, 0, 90, 180]) {
+      const a = deg(b); ctx.beginPath(); ctx.moveTo(Math.cos(a) * ringR(9.5), Math.sin(a) * ringR(9.5)); ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+      ctx.lineWidth = 1 / k; ctx.strokeStyle = 'rgba(140,165,220,0.1)'; ctx.stroke();
+    }
+    ctx.font = `600 ${9 / k}px ${MONO}`; ctx.fillStyle = 'rgba(150,170,210,0.55)'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const v of [10, 8, 6, 4, 2]) ctx.fillText(String(v), 5 / k, -ringR(v) - 6 / k);
+    // sector anchors with stats
+    for (const key of Object.keys(DOMAINS)) {
+      const d = DOMAINS[key], c = hexRgb(d.color), a = deg(d.angle), rr = st.small ? ringR(2.6) : outer + 46;
+      const people = nodes.filter((n) => n.domain === key && n.kind === 'person');
+      const avg = people.reduce((s, n) => s + n.value, 0) / Math.max(1, people.length);
+      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${(st.small ? 10 : 13) / k}px ${MONO}`; ctx.fillStyle = rgba(c, 0.95);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = `${3 / k}px`;
+      ctx.fillText(d.label, x, y);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.font = `600 ${(st.small ? 8 : 9.5) / k}px ${MONO}`; ctx.fillStyle = 'rgba(167,177,200,.8)';
+      ctx.fillText(`${people.length} · AVG ${avg.toFixed(1)}`, x, y + 15 / k);
+    }
+    ctx.restore();
+  }
+
+  function pointer(n, color, ctx) {
+    if (alphaOf(n) < 0.3) return;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(n.x, n.y, radiusOf(n) + 4, 0, Math.PI * 2); ctx.fill();
+  }
+  return { paintNode, paintLink, paintBackdrop, pointer, alphaOf, radiusOf, colorOf };
+}
+
+/* custom forces.
+   ringForce: a strong pull to the value ring (distance = value) plus a weak pull to the
+   preferred angle in the sector, so crowding is resolved sideways along the ring.
+   boxCollide: keeps each star *and its label* apart (axis-aligned boxes), so the
+   default-zoom labels never overlap. */
+function ringForce(radial = 0.3, angular = 0.05) {
+  let nodes = [];
+  const f = (alpha) => {
+    for (const n of nodes) {
+      if (n.tr == null || n.hidden || n.fx != null) continue;
+      const r = Math.hypot(n.x, n.y) || 1, ux = n.x / r, uy = n.y / r;
+      const dr = n.tr - r;
+      n.vx += ux * dr * radial * alpha; n.vy += uy * dr * radial * alpha;
+      let da = n.ang - Math.atan2(n.y, n.x);
+      while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      n.vx += -uy * da * r * angular * alpha; n.vy += ux * da * r * angular * alpha;
+    }
+  };
+  f.initialize = (ns) => { nodes = ns; };
+  return f;
+}
+function boxOf(n) {
+  const r = radiusOf(n), w = Math.max(2 * r, n.lw || 0), lh = n.lw ? 22 : 0, h = 2 * r + lh;
+  return { cx: n.x, cy: n.y + lh / 2, w, h };
+}
+function boxCollide(pad) {
+  let nodes = [];
+  const f = () => {
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i]; if (a.hidden) continue; const A = boxOf(a);
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j]; if (b.hidden) continue; const B = boxOf(b);
+        const dx = B.cx - A.cx, dy = B.cy - A.cy;
+        const ox = (A.w + B.w) / 2 + pad - Math.abs(dx), oy = (A.h + B.h) / 2 + pad - Math.abs(dy);
+        if (ox <= 0 || oy <= 0) continue;
+        const ma = a.fx == null ? 1 : 0, mb = b.fx == null ? 1 : 0, m = ma + mb; if (!m) continue;
+        if (ox < oy) { const s = (dx < 0 ? -1 : 1) * ox * 0.5; a.x -= s * ma / m * 2 * 0.5; b.x += s * mb / m * 2 * 0.5; }
+        else { const s = (dy < 0 ? -1 : 1) * oy * 0.5; a.y -= s * ma / m * 2 * 0.5; b.y += s * mb / m * 2 * 0.5; }
+      }
+    }
+  };
+  f.initialize = (ns) => { nodes = ns; };
+  return f;
+}
+/* Desktop frames the whole sky (rings + sector labels). A phone frames the inner rings
+   (value ≥ 3) across its width and lifts "you" above the bottom sheet. */
+function skyZoom(host, small) {
+  return small ? host.clientWidth / (2 * (ringR(3) + 24)) : Math.min(host.clientWidth, host.clientHeight) / (2 * (SKY() + 78));
+}
+function fitSky(graph, host, small, ms = 0) {
+  const k = skyZoom(host, small);
+  graph.centerAt(0, small ? host.clientHeight * 0.2 / k : 0, ms); graph.zoom(k, ms);
+}
+
+/* star field */
+function paintStars(canvas, density = 2600) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const count = Math.round((w * h) / density);
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * w, y = rnd() * h, s = rnd() ** 3 * 1.4 + 0.25, a = 0.15 + rnd() * 0.55, warm = rnd() > 0.85;
+    g.fillStyle = warm ? `rgba(255,226,180,${a})` : `rgba(200,215,255,${a})`;
+    g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill();
+    if (s > 1.2) { g.fillStyle = `rgba(190,210,255,${a * 0.12})`; g.beginPath(); g.arc(x, y, s * 4, 0, Math.PI * 2); g.fill(); }
+  }
+}
+
+/* ================= map factory ================= */
+function createMap(container, st, { withRoutes = false, onHover, onClick } = {}) {
+  const host = container.querySelector('.graph');
+  const data = buildData(withRoutes, !!st.small);
+  const P = makePainter(st);
+  const graph = new ForceGraph(host)
+    .width(host.clientWidth).height(host.clientHeight)
+    .backgroundColor('rgba(0,0,0,0)')
+    .graphData(data)
+    .nodeId('id')
+    .nodeCanvasObjectMode(() => 'replace').nodeCanvasObject((n, ctx, k) => P.paintNode(n, ctx, k))
+    .nodePointerAreaPaint((n, color, ctx) => P.pointer(n, color, ctx))
+    .linkCanvasObjectMode(() => 'replace').linkCanvasObject((l, ctx, k) => P.paintLink(l, ctx, k))
+    .onRenderFramePre((ctx, k) => P.paintBackdrop(ctx, k, data.nodes))
+    .autoPauseRedraw(false)
+    // Settle the layout synchronously before the first frame, then let it breathe for a moment.
+    // Tick-based (not time-based), so a throttled background tab still ends up laid out.
+    .d3AlphaDecay(0.03).d3VelocityDecay(0.38).warmupTicks(240).cooldownTicks(90)
+    .minZoom(0.25).maxZoom(6)
+    .enableNodeDrag(true)
+    .onNodeHover((n) => { st.hover = n && P.alphaOf(n) > 0.3 ? n : null; host.style.cursor = st.hover ? 'pointer' : 'default'; onHover && onHover(st.hover); })
+    .onNodeClick((n) => { if (P.alphaOf(n) < 0.3) return; st.selected = n; onClick && onClick(n); })
+    .onBackgroundClick(() => { st.selected = null; onClick && onClick(null); });
+  graph.d3Force('charge', null);
+  graph.d3Force('center', null);
+  graph.d3Force('link').strength(0);
+  graph.d3Force('ring', ringForce());
+  graph.d3Force('collide', boxCollide(st.small ? 4 : 6));
+  setTimeout(() => fitSky(graph, host, st.small), 0);
+  const resize = () => { graph.width(host.clientWidth).height(host.clientHeight); paintStars(container.querySelector('canvas.stars')); if (!st.reach) fitSky(graph, host, st.small); };
+  new ResizeObserver(resize).observe(host);
+  paintStars(container.querySelector('canvas.stars'));
+  return { graph, data, P };
+}
+
+/* ================= main map + panel ================= */
+const ICON_DEV = '<svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1v2M10 1v2M6 13v2M10 13v2M1 6h2M1 10h2M13 6h2M13 10h2" stroke="currentColor" stroke-width="1.4"/></svg>';
+const ICON_CLOUD = '<svg viewBox="0 0 16 16"><path d="M4.5 12.5h7a3 3 0 0 0 .4-6A4 4 0 0 0 4.2 7 2.8 2.8 0 0 0 4.5 12.5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+const aiChip = (where) => where === 'device' ? `<span class="ai dev">${ICON_DEV}ON-DEVICE</span>` : `<span class="ai cloud">${ICON_CLOUD}CLOUD</span>`;
+
+const st = { colorMode: 'value', reach: null, hover: null, selected: null, read: new Set(), accepted: new Set(), tab: 'feed', ntab: null };
+const mainEl = document.getElementById('mainMap');
+const tip = document.getElementById('tip');
+let mouse = { x: 0, y: 0 };
+mainEl.addEventListener('mousemove', (e) => { const r = mainEl.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; placeTip(); });
+function placeTip() { if (tip.style.display === 'block') { tip.style.left = Math.min(mouse.x + 16, mainEl.clientWidth - 270) + 'px'; tip.style.top = Math.min(mouse.y + 14, mainEl.clientHeight - 110) + 'px'; } }
+
+const main = createMap(mainEl, st, {
+  withRoutes: true,
+  onHover: (n) => {
+    if (!n) { tip.style.display = 'none'; return; }
+    tip.innerHTML = tipHtml(n); tip.style.display = 'block'; placeTip();
+  },
+  onClick: (n) => { if (n) { openNode(n); } },
+});
+const byId = Object.fromEntries(main.data.nodes.map((n) => [n.id, n]));
+
+function tipHtml(n) {
+  if (n.kind === 'you') return `<div class="n">You</div><div class="r">Center of your map</div>`;
+  if (n.kind === 'entity') return `<div class="n">${n.name}</div><div class="r">${n.rel}</div><div class="muted" style="font-size:12px;margin-top:4px">Public information only</div>`;
+  if (n.kind === 'other') return `<div class="n">${n.name}</div><div class="r">${ordinal(n.degree)} degree · not on your map</div><div class="muted" style="font-size:12px;margin-top:4px">${n.rel}</div>`;
+  if (n.kind === 'faint') return `<div class="n">${n.name}</div><div class="r">Faint · pending request</div><div class="muted" style="font-size:12px;margin-top:4px">${n.rel}. Approve to connect.</div>`;
+  if (n.kind === 'linkedin') return `<div class="n">LinkedIn</div><div class="r">${n.count} connections · value 0.5</div><div class="muted" style="font-size:12px;margin-top:4px">Collapsed into one node; opens LinkedIn</div>`;
+  const extra = [];
+  if (n.news && !st.read.has(n.id)) extra.push('<span class="tag news">NEWS</span>');
+  if (n.major) extra.push('<span class="tag major">BIG NEWS</span>');
+  if (n.reminder) extra.push('<span class="tag rem">BIRTHDAY 7D</span>');
+  return `<div class="n">${n.name}${n.tela ? '<span class="member">ON TELA</span>' : ''}</div><div class="r">${n.rel || (n.kind === 'place' ? 'Place' : '')} · value ${n.value}</div>${extra.length ? `<div style="display:flex;gap:6px;margin-top:6px">${extra.join('')}</div>` : ''}`;
+}
+const ordinal = (d) => ['', '1st', '2nd', '3rd', '4th', '5th'][d] || `${d}th`;
+
+/* HUD stats */
+(function hudStats() {
+  const people = main.data.nodes.filter((n) => n.kind === 'person');
+  const places = main.data.nodes.filter((n) => n.kind === 'place');
+  const faint = main.data.nodes.filter((n) => n.kind === 'faint');
+  const avg = people.reduce((s, n) => s + n.value, 0) / people.length;
+  document.getElementById('hudStats').innerHTML =
+    `<b>${people.length}</b> people · <b>${places.length}</b> places · <b>${faint.length}</b> requests<br>avg value <b>${avg.toFixed(1)}</b> · <b>${people.filter((n) => n.tela).length}</b> on Tela · <b>312</b> LinkedIn`;
+})();
+
+/* panel */
+const pbody = document.getElementById('pbody');
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+function setTab(tab) {
+  st.tab = tab;
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'feed') renderFeed();
+  if (tab === 'node') renderNode(st.selected);
+  if (tab === 'reach') renderReach();
+}
+
+const FEED = [
+  { tag: 'major', label: 'BIG NEWS', node: 'ada', t: 'Ada got engaged', m: 'Very big news, so it was pushed to you', when: '5h' },
+  { tag: 'news', label: 'NEWS', node: 'frances', t: 'Frances Kernighan opened her bakery', m: 'Lives on her star · trait suggested', when: '2d' },
+  { tag: 'rem', label: 'BIRTHDAY', node: 'katherine', t: 'Katherine Wirth turns 31 in 7 days', m: '3 gift ideas from her traits', when: 'Dec 5' },
+  { tag: 'inbox', label: 'INBOX', node: 'jean', t: 'Jean Postel and 3 others have you on their map', m: 'Review faint connections', when: '1d' },
+];
+const ACTIVITY = [
+  ['Structure a trait', 'device', 'Edsger: hates spiders → dislikes · spiders'],
+  ['News relevance', 'device', 'Your notes on Frances stayed on this device'],
+  ['News search', 'cloud', 'Grounded in Google Search · public names only'],
+  ['Suggest a value', 'device', 'Yukihiro: friend prior 6 → +0.5'],
+  ['Trait from news', 'device', 'Frances owns a bakery (as of 11/24/2026)'],
+];
+function renderFeed() {
+  pbody.innerHTML = `
+    <div class="sub">Events</div>
+    ${FEED.map((e) => `<div class="ev" data-node="${e.node}"><span class="tag ${e.tag}">${e.label}</span><div><div class="t">${e.t}</div><div class="m">${e.m} · ${e.when}</div></div></div>`).join('')}
+    <div class="note">Most news never shows up here. It waits on the person's star as a coral badge. Only very big news (an engagement, a move, a new job) gets pushed.</div>
+    <div class="sub">AI activity</div>
+    ${ACTIVITY.map(([t, w, m]) => `<div class="act"><span>${t}</span>${aiChip(w)}<span class="m">${m}</span></div>`).join('')}`;
+  pbody.querySelectorAll('.ev').forEach((el) => el.addEventListener('click', () => { const n = byId[el.dataset.node]; if (n) { st.selected = n; focusNode(n); openNode(n); } }));
+}
+
+function vbar(v) {
+  let s = '';
+  for (let i = 1; i <= 20; i++) { const sv = i / 2; s += `<i style="${sv <= v ? `background:${rgba(valueRgb(sv), 1)};box-shadow:0 0 6px ${rgba(valueRgb(sv), 0.5)}` : ''}"></i>`; }
+  return `<div class="vbar">${s}</div>`;
+}
+function medalCanvas(n) {
+  const c = document.createElement('canvas'); const dpr = window.devicePixelRatio || 1; c.width = 56 * dpr; c.height = 56 * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(28, 28); const s = n.kind === 'you' ? 1 : 1.9; g.scale(s, s);
+  const P = makePainter({ ...st, reach: null, hover: null, selected: null, small: true });
+  P.paintNode({ ...n, x: 0, y: 0, name: n.name, kind: n.kind, __tile: true }, g, 9);
+  return c;
+}
+function openNode(n) {
+  st.selected = n;
+  if (n.news && !st.read.has(n.id)) st.ntab = 'news'; else if (n.major) st.ntab = 'news'; else st.ntab = 'overview';
+  setTab('node');
+}
+function renderNode(n) {
+  if (!n) { pbody.innerHTML = `<p class="muted">Click a star on the map to open its card.</p>`; return; }
+  if (n.kind === 'you') { pbody.innerHTML = `<div class="nc-head"><span id="medal"></span><div><div class="n">You</div><div class="r">Center of your map</div></div></div><div class="sub" style="margin-top:16px">Your interesting fact</div><div class="trait"><span class="s">FACT</span>Sailed solo from San Francisco to Hawaii</div><div class="note">Set at onboarding and structured on-device. Shown to confirmed connections.</div>`; mountMedal(n); return; }
+  if (n.kind === 'entity') {
+    pbody.innerHTML = `<div class="nc-head"><span id="medal"></span><div><div class="n">${n.name}</div><div class="r">${n.rel}</div></div></div>
+      <div class="note">Public figures appear with public information only: name, public role and public links. No contacts, no invented traits, never a first hop.</div>
+      <div class="sub">News</div><div class="news"><div class="h">Real public news appears here</div><div class="src">Grounded with Google Search · sources shown</div>${aiChip('cloud')}</div>
+      <button class="btn" id="goReach">See routes to ${n.name.split(' ')[0]}</button>`;
+    mountMedal(n); document.getElementById('goReach').onclick = () => setTab('reach'); return;
+  }
+  if (n.kind === 'other') {
+    pbody.innerHTML = `<div class="nc-head"><span id="medal"></span><div><div class="n">${n.name}</div><div class="r">${ordinal(n.degree)} degree · not on your map</div></div></div>
+      <div class="note" style="margin-top:14px">${n.rel}.</div>
+      <div class="note">You see a strength band for this hop, never anyone's actual rating. Values are private to the person who set them.</div>`;
+    mountMedal(n); return;
+  }
+  if (n.kind === 'faint') {
+    pbody.innerHTML = `<div class="nc-head"><span id="medal"></span><div><div class="n">${n.name}</div><div class="r">Faint connection</div></div></div>
+      <div class="note" style="margin-top:14px">${n.name} already has you on their map. Approve to connect: you each keep your own value, and nobody sees the other's notes.</div>
+      <div style="display:flex;gap:6px;margin-top:12px"><button class="btn sm">Approve</button><button class="btn ghost sm">Not now</button></div>`;
+    mountMedal(n); return;
+  }
+  const tabs = [['overview', 'Overview'], ['traits', `Traits (${n.traits ? n.traits.length : 0})`], ['news', 'News']];
+  const unread = (n.news && !st.read.has(n.id)) || n.major;
+  pbody.innerHTML = `
+    <div class="nc-head"><span id="medal"></span><div><div class="n">${n.name}${n.tela ? '<span class="member">ON TELA</span>' : ''}</div><div class="r">${n.rel || ''}${n.kind === 'place' ? ' · place' : ''} · ${DOMAINS[n.domain].label.toLowerCase()}</div></div></div>
+    <div class="sub" style="margin-top:16px">Your value <span style="float:right;letter-spacing:.06em;text-transform:none">only you see this</span></div>
+    <div class="vrow"><span class="v">${n.value.toFixed(1)}</span><span class="muted" style="font-size:12px">${n.value >= 8 ? 'inner circle' : n.value >= 6 ? 'close' : n.value >= 4 ? 'in touch' : 'loose tie'}</span></div>
+    ${vbar(n.value)}
+    <div class="ntabs">${tabs.map(([k, l]) => `<button class="ntab ${st.ntab === k ? 'on' : ''}" data-k="${k}">${l}${k === 'news' && unread ? '<span class="dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--coral);margin-left:6px;vertical-align:1px"></span>' : ''}</button>`).join('')}</div>
+    <div id="ntbody"></div>`;
+  mountMedal(n);
+  pbody.querySelectorAll('.ntab').forEach((b) => b.addEventListener('click', () => { st.ntab = b.dataset.k; renderNode(n); }));
+  const body = document.getElementById('ntbody');
+  if (st.ntab === 'traits') {
+    body.innerHTML = (n.traits || []).map((t) => `<div class="trait"><span class="s">${/hates|allergic/i.test(t) ? 'DISLIKES' : /loves|send/i.test(t) ? 'LIKES' : 'FACT'}</span>${t}</div>`).join('')
+      + (n.history || []).map((t) => `<div class="trait hist"><span class="s">UNTIL 11/24</span>${t}</div>`).join('')
+      + `<div class="note">Traits are private to you, structured on-device. ${aiChip('device')}</div>`;
+  } else if (st.ntab === 'news') {
+    body.innerHTML = newsHtml(n);
+    wireSuggest(n);
+  } else {
+    const via = n.place && byId[n.place] ? `<div class="trait"><span class="s">VIA</span>${byId[n.place].name}</div>` : '';
+    const rem = n.reminder ? `<div class="sub">Reminder</div><div class="news"><div class="h">Birthday in 7 days (Dec 5)</div><div class="src">Notified at 10, 7, 5 and 3 days</div><div class="why">Gift ideas from her traits: blue hydrangeas from a local florist · a hardback for her train reads · a hand-written card. ${aiChip('device')}</div></div>` : '';
+    body.innerHTML = `${via}${rem}<div class="trait"><span class="s">NEWS</span>${n.news || n.major ? 'New item · see the News tab' : 'Nothing new this month'}</div>
+      <div class="trait"><span class="s">REACH</span>${n.tela ? 'Can introduce you onward' : 'Not on Tela, so routes stop here'}</div>
+      ${n.id === 'linus' ? `<button class="btn" style="margin-top:12px" id="toReach">Best route to Sergey goes through Linus</button>` : ''}`;
+    const b = document.getElementById('toReach'); if (b) b.onclick = () => startReach(0);
+  }
+}
+function mountMedal(n) { const m = document.getElementById('medal'); if (m) m.replaceWith(medalCanvas(n)); }
+
+function newsHtml(n) {
+  if (n.id === 'frances') {
+    const done = st.accepted.has('frances');
+    return `<div class="news"><div class="h">Opened Sugar &amp; Syntax, a bakery in Oakland</div><div class="src">Frances's Tela life event · Nov 24, 2026</div>
+      <div class="why">Matters to you: she loves frosting, and you noted she always wanted her own shop. ${aiChip('device')}</div>
+      <button class="btn sm">Congratulate · draft on-device</button></div>
+      ${done ? `<div class="suggest"><div class="q">Trait added <span class="ok">✓</span></div><div class="tx">Frances owns a bakery <em>as of 11/24/2026</em></div><div class="rp">"Pastry chef at Crumb &amp; Co." is kept as history, until 11/24/2026.</div></div>`
+      : `<div class="suggest"><div class="q">Suggested trait ${aiChip('device')}</div>
+        <div class="tx">Frances owns a bakery <em>as of 11/24/2026</em></div>
+        <div class="rp">Replaces "Pastry chef at Crumb &amp; Co.", which is kept as history.</div>
+        <div class="row"><button class="btn sm" id="acc">Add trait</button><button class="btn ghost sm">Edit</button><button class="btn ghost sm" id="dis">Dismiss</button></div></div>`}`;
+  }
+  if (n.id === 'ada') {
+    return `<div class="news"><div class="h">Ada got engaged</div><div class="src">Ada's Tela life event · Nov 28, 2026 · <b style="color:var(--gold)">pushed: big news</b></div>
+      <div class="why">Big life event for someone in your inner circle. ${aiChip('device')}</div><button class="btn sm">Congratulate · draft on-device</button></div>
+      <div class="suggest"><div class="q">Suggested trait ${aiChip('device')}</div><div class="tx">Ada is engaged to Sam <em>as of 11/28/2026</em></div><div class="row" style="margin-top:10px"><button class="btn sm">Add trait</button><button class="btn ghost sm">Edit</button><button class="btn ghost sm">Dismiss</button></div></div>`;
+  }
+  return `<p class="muted">No news for ${n.name.split(' ')[0]} this month. News Pull checks people with the toggle on, or value 8 and up.</p>`;
+}
+function wireSuggest(n) {
+  const acc = document.getElementById('acc'), dis = document.getElementById('dis');
+  const markRead = () => { st.read.add(n.id); updateFeedDot(); };
+  if (acc) acc.onclick = () => { st.accepted.add(n.id); n.traits.unshift('Owns a bakery, Sugar & Syntax (as of 11/24/2026)'); markRead(); renderNode(n); };
+  if (dis) dis.onclick = () => { markRead(); renderNode(n); };
+}
+function updateFeedDot() { const dot = document.querySelector('.tab[data-tab="feed"] .dot'); if (dot && st.read.has('frances')) dot.style.background = 'var(--gold)'; }
+
+/* reach */
+function placeRouteNodes() {
+  const s = byId.sergey; const sa = deg(-38), sr = ringR(0.5) + 330;
+  s.fx = s.x = Math.cos(sa) * sr; s.fy = s.y = Math.sin(sa) * sr;
+  ROUTES.forEach((rt, ri) => {
+    const first = byId[rt.hops[0].id];
+    const mids = rt.hops.slice(1, -1);
+    const bend = [130, -260, 240][ri];
+    const mx = (first.x + s.x) / 2, my = (first.y + s.y) / 2;
+    const dx = s.x - first.x, dy = s.y - first.y, len = Math.hypot(dx, dy) || 1;
+    const cx = mx + (-dy / len) * bend, cy = my + (dx / len) * bend;
+    mids.forEach((h, i) => {
+      const t = (i + 1) / (mids.length + 1), u = 1 - t;
+      const node = byId[h.id];
+      node.fx = node.x = u * u * first.x + 2 * u * t * cx + t * t * s.x;
+      node.fy = node.y = u * u * first.y + 2 * u * t * cy + t * t * s.y;
+    });
+  });
+}
+function startReach(ri) {
+  placeRouteNodes();
+  st.reach = { route: ri, start: performance.now() };
+  st.selected = null;
+  document.getElementById('reachBtn').textContent = 'Exit Reach';
+  setTab('reach');
+  const ids = new Set(['you', ...ROUTES[ri].hops.map((h) => h.id)]);
+  main.graph.zoomToFit(900, 110, (n) => ids.has(n.id));
+}
+function stopReach() {
+  st.reach = null;
+  document.getElementById('reachBtn').textContent = 'Reach → Sergey Brin';
+  fitSky(main.graph, mainEl.querySelector('.graph'), false, 700);
+  setTab('feed');
+}
+document.getElementById('reachBtn').onclick = () => (st.reach ? stopReach() : startReach(0));
+document.getElementById('fitBtn').onclick = () => {
+  if (!st.reach) return fitSky(main.graph, mainEl.querySelector('.graph'), false, 600);
+  const ids = new Set(['you', ...ROUTES[st.reach.route].hops.map((h) => h.id)]);
+  main.graph.zoomToFit(600, 70, (n) => ids.has(n.id));
+};
+
+function renderReach() {
+  if (!st.reach) {
+    pbody.innerHTML = `<div class="target">${aiChip('cloud')}<div><div class="n">Who do you want to reach?</div><div class="r">Anyone on Tela, or a public figure</div></div></div>
+      <p class="muted" style="margin-top:14px">Reach finds the chain of warm introductions most likely to work, using everyone's private ratings on the server and showing you only bands.</p>
+      <button class="btn" id="go">Reach → Sergey Brin</button>`;
+    document.getElementById('go').onclick = () => startReach(0); return;
+  }
+  const names = (id) => (byId[id] ? byId[id].name : id);
+  pbody.innerHTML = `
+    <div class="target"><div style="width:30px;height:30px;display:grid;place-items:center"><svg width="22" height="22" viewBox="-11 -11 22 22"><rect x="-6.5" y="-6.5" width="13" height="13" transform="rotate(45)" fill="#0b1120" stroke="#e8f0ff" stroke-width="1.6"/><rect x="-3" y="-3" width="6" height="6" transform="rotate(45)" fill="#e8f0ff"/></svg></div>
+      <div><div class="n">Sergey Brin</div><div class="r">Public figure · co-founder, Google</div></div></div>
+    <div class="overall"><span class="p">73%</span><span class="muted">chance at least one of the top 3 works · searched 1,000 people in 40 ms</span></div>
+    <div class="sub">Top routes</div>
+    ${ROUTES.map((rt, i) => `<div class="route ${st.reach.route === i ? 'on' : ''}" data-i="${i}">
+      <div class="top2"><span class="via">${i + 1}. via <b>${names(rt.hops[0].id)}</b> · ${rt.hops.length} hops</span><span class="pct">${rt.pct}%</span></div>
+      <div class="chain"><span class="nm">You</span>${rt.hops.map((h) => `<span class="arrow">→</span><span class="nm">${names(h.id).split(' ')[0]}</span>${h.yours != null ? `<span class="band yours">YOU · ${h.yours}</span>` : `<span class="band ${h.band}">${h.band.toUpperCase()}</span>`}`).join('')}</div>
+      <div class="weak">${rt.weakest}</div></div>`).join('')}
+    <div class="note">Also checked: via Shafi (met once at NeurIPS) 4%, because a weak first hop sinks a great route. Via a LinkedIn contact: 0.5%.</div>
+    <button class="btn" style="margin-top:12px;width:100%">Draft my ask to ${names(ROUTES[st.reach.route].hops[0].id).split(' ')[0]} · on-device</button>`;
+  pbody.querySelectorAll('.route').forEach((el) => el.addEventListener('click', () => startReach(+el.dataset.i)));
+}
+function focusNode(n) { if (n.x != null) { main.graph.centerAt(n.x, n.y, 600); main.graph.zoom(2.2, 600); } }
+
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+  st.colorMode = b.dataset.mode;
+  document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
+}));
+
+setTab('feed');
+
+/* ================= node-state tiles ================= */
+(function tiles() {
+  const host = document.getElementById('states');
+  const tileSt = { colorMode: 'value', reach: null, hover: null, selected: null, read: new Set(), small: false };
+  const items = [
+    [{ kind: 'you', name: 'You', value: 10 }, 'You', 'Octagon, lit gold'],
+    [{ kind: 'person', tela: true, name: 'Linus Engelbart', value: 9, domain: 'friends' }, 'On Tela · 9', 'Medallion, lit'],
+    [{ kind: 'person', tela: true, name: 'Fernando Hamilton', value: 5, domain: 'work' }, 'On Tela · 5', 'Medallion, dimmer'],
+    [{ kind: 'person', name: 'Grandma Evelyn', value: 8.5, domain: 'family' }, 'Person · 8.5', 'Star with hot core'],
+    [{ kind: 'person', name: 'Raj Selfridge', value: 3, domain: 'work' }, 'Person · 3', 'Small, unlit'],
+    [{ kind: 'place', ptype: 'work', name: 'Northwind Labs', value: 7, domain: 'work' }, 'Place', 'Hexagon + icon'],
+    [{ kind: 'person', tela: true, name: 'Frances Kernighan', value: 8, domain: 'friends', news: true }, 'News waiting', 'Coral badge + pulse'],
+    [{ kind: 'faint', name: 'Jean Postel', value: 2.5, domain: 'community' }, 'Faint request', 'Dashed, unlit'],
+  ];
+  const tilesP = makePainter(tileSt);
+  const canvases = items.map(([n, b, s]) => {
+    const el = document.createElement('div'); el.className = 'state';
+    el.innerHTML = `<canvas></canvas><b>${b}</b><span>${s}</span>`; host.appendChild(el);
+    return { c: el.querySelector('canvas'), n };
+  });
+  function draw() {
+    for (const { c, n } of canvases) {
+      const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+      if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+      const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      g.translate(w / 2, h / 2 - 6); const s = n.kind === 'you' ? 1.25 : 2; g.scale(s, s);
+      tilesP.paintNode({ ...n, x: 0, y: 0 }, g, 9);
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ================= mobile + onboarding ================= */
+const phoneSt = { colorMode: 'value', reach: null, hover: null, selected: null, read: new Set(), small: true };
+const phone = createMap(document.getElementById('phone'), phoneSt, {});
+setTimeout(() => { phoneSt.selected = phone.data.nodes.find((n) => n.id === 'frances'); }, 50);
+paintStars(document.querySelector('#onb canvas.stars'), 1800);
+})();
+</script>
+</body>
+</html>

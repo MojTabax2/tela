@@ -30,7 +30,25 @@
 | **LinkedIn** | One anchor badge with a count, which opens LinkedIn |
 | **People who've gone quiet** (no news or edits in a long time) | Dim grey, like the Obsidian orphans |
 
-## Open design questions for the proposal
+## Proposal (Nov 28): "Constellation", awaiting approval
+
+**Page:** `docs/design/proposal/index.html` (self-contained; run the `design` preview, or `python -m http.server 5180 --directory docs/design/proposal`). It includes a live prototype on the real renderer with demo-shaped data.
+
+| Question | Proposed answer |
+|---|---|
+| Color = value vs domain | **Stars = value** (color runs from unlit slate to lit gold, plus ring distance and size). **Sky = domain** (sector position, faint sector tint, line tint, big sector labels with count and average). A toggle in the prototype compares it with domain-colored stars |
+| Shapes | You = gold octagon · person = star (glow and core grow with value) · Tela member = medallion with initials · place = hexagon with icon · public figure = diamond · faint = dashed outline · LinkedIn = one "in 312" tile |
+| Layout | Custom d3 forces: a strong pull to the value ring and a weak pull to the sector angle. Collisions use star + label boxes and resolve sideways along the ring, so distance keeps meaning value and default-zoom labels never overlap. Settled synchronously (`warmupTicks`) before the first frame |
+| Reach | Everything else dims to ~13%. The route lights hop by hop (~0.56 s each) with particles; your hop shows "YOU · 9", other hops show a band only. Panel: overall %, top-3 route cards (click to switch), the weakest hop, "Draft my ask" |
+| News | Coral badge + pulse on the node; the node card's News tab holds the item, the on-device "why it matters", and the gold **suggested dated trait** card (Add / Edit / Dismiss, superseded fact kept as history). Only big news reaches the Feed |
+| Panel | HUD tabs Feed / Node / Reach. The Feed is an event log plus the AI activity log with ⚡ on-device / ☁ cloud chips |
+| Onboarding | "Light your star": 4 fields, the fact parsed on-device inline, "Open my map" |
+| Mobile | Full-screen map framed on the inner rings, node card as a bottom sheet, tab bar |
+| Renderer | **react-force-graph-2d 1.29** (force-graph 1.52, Canvas 2D) behind `GraphView`. The page's painters and forces become the G1 code. Sigma.js 4 is the escape hatch past ~2–3k visible nodes |
+| Type | Inter + JetBrains Mono (OFL, self-hosted); Lucide icons (ISC) |
+| Theme | Dark only. Ink on night is 17:1; muted labels ≥ 4.5:1 |
+
+## Open design questions (answered by the proposal above, pending your OK)
 
 1. **Color = value vs color = domain:** the spec says value is shown by color, while the Valhalla look colors by region. Proposal: hue/brightness carries **value**, and **sector position + icon + faint tint** carry domain. To be validated with mocks.
 2. **2D vs 3D:** a 2D canvas/WebGL constellation is faster to build and read. 3D looks spectacular but is harder to use. Leaning 2D.
