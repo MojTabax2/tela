@@ -25,16 +25,20 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G0 — Foundation (2.5h)
 
-**Status (Nov 28):** code complete and verified locally. Waiting on the real Firebase project (`docs/setup.md` §2) and JDK 21 (Firestore emulator + rules tests).
+**Status (Nov 28, evening):** project live on Blaze. Rules, indexes and Hosting deployed. Two blockers remain, both console-only (`docs/setup.md` §2, "Still open"): Cloud Build's service-account roles (Functions can't build yet) and the App Check app registration ("App not registered").
 
-- [ ] Firebase project on **Blaze**: Auth (Google + Anonymous), Firestore **`(default)` + named database `demo`**, Functions, Hosting, **AI Logic (Gemini Developer API)**, App Check (reCAPTCHA Enterprise; debug token for localhost). *Your console steps: `docs/setup.md` §2*
+- [x] Firebase project `tela-be8bc` on **Blaze**: Auth (Google + Anonymous), AI Logic (Gemini Developer API), Hosting
+- [x] Firestore **`(default)` + `demo`** in `nam5`, rules and indexes deployed to both. (A stray empty `tela` database also exists; unused, safe to delete)
+- [ ] **Functions** deploy: blocked on build service-account roles (Workspace org policy)
+- [ ] **App Check** (reCAPTCHA v3): key is in the build; the web app still needs registering in the App Check console
 - [x] Monorepo (npm workspaces): `apps/web` (Vite 8, React 19, TS 7), `functions` (esbuild bundle), `packages/core` (pure TS + zod), `tests/rules`. MIT LICENSE. (`packages/seed` arrives in G2.) *Public GitHub repo: pending your OK*
 - [x] **`apps/web/src/data/world.ts`** + `functions/src/lib/world.ts` (`dbFor`): the only places that choose a database. `setWorldV1` callable flips the `world` claim (Demo mode toggle, default for first sign-in)
-- [x] One rules template → `firestore.rules` + `firestore.demo.rules` (cross-world rejection), wired in `firebase.json`. Rules tests written (`npm run test:rules`), **not yet run (needs JDK 21)**
+- [x] One rules template → `firestore.rules` + `firestore.demo.rules` (cross-world rejection), wired in `firebase.json`. **18/18 rules tests pass** (`npm run test:rules`, JDK 21)
 - [x] **AI router**: `device` / `cloud` / `hybrid` / `grounded` routes, pseudonymizer with local restore, `deviceReady()`, "Enable private on-device AI" with download progress, **inference badge**, AI Activity log (no content stored). 11 unit tests
 - [x] AI lab at `/dev/ai`: T0 hello (hybrid) + T1 structure-trait (on-device or redacted cloud)
 - [x] Bare shell (routing + auth + Demo toggle in Settings with the disclosure line). **No visual design yet.**
 - [x] Smoke-tested on Auth + Functions emulators: guest sign-in → Demo mode on → reload in demo world → off → back to real. AI lab routed the private task to the redacted cloud (2 names removed). It failed only on the placeholder API key, as expected without a real project
+- [x] Full emulator suite (Auth + Functions + Firestore): the same user's profile lands in `(default)` in the real world and in `demo` in Demo mode, verified in each database. Fixed: a revoked stored sign-in no longer hangs the app on "Loading…"
 
 **Done when:** the deployed URL signs in, writes to the right database for each world, and a test prompt shows the correct badge on both paths.
 

@@ -13,3 +13,6 @@ ui-debug.log*
 
 # Third-party screenshots used only as private design reference. Never publish them in the public repo.
 docs/design/inspiration/
+
+# Functions params for the real project: non-secret flags only, so they are versioned.
+!functions/.env.prod

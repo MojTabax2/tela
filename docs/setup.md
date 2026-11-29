@@ -45,14 +45,30 @@ npm run test:rules
 ```
 (`test:rules` needs JDK 21.)
 
+The Firestore emulator serves both `(default)` and `demo`, but it doesn't apply per-database rules files, so locally it allows all reads and writes. `npm run test:rules` is what covers the rules, for both worlds.
+
 ## 2. The Firebase project
 
 ### Done (Nov 28)
-- [x] Project created (`tela-be8bc`). CLI logged in. `prod` alias in `.firebaserc`
-- [x] Web app "Tela Web" registered. Its config is in `apps/web/.env.production.local` (gitignored)
+- [x] Project created (`tela-be8bc`), on **Blaze**. CLI logged in. `prod` alias in `.firebaserc`
+- [x] Web app "Tela Web" registered. Its config is in `apps/web/.env.production.local` (gitignored), including the reCAPTCHA v3 site key
+- [x] Authentication (Google + Anonymous), AI Logic (Gemini Developer API)
+- [x] Firestore **`(default)`** and **`demo`**, both Standard edition in `nam5`. Rules and indexes deployed to both
 - [x] Hosting deployed: https://tela-be8bc.web.app
+- Note: a third database, `tela` (empty, `nam5`), was created by mistake in the console. Nothing uses it; delete it any time in Firestore → Databases
 
-### Console steps (owner only, a few clicks each)
+### Still open (console only)
+1. **Cloud Build roles.** Workspace organizations block the automatic Editor grant to the default compute service account, so Functions fail to build ("missing permission on the build service account"). Grant three roles to `550146845284-compute@developer.gserviceaccount.com`: Cloud Build Service Account (to build), Firebase Authentication Admin (`setWorldV1` sets the world claim), Cloud Datastore User (Functions read and write Firestore). With gcloud, always naming the project (the machine's gcloud default is another project):
+   ```powershell
+   gcloud auth login
+   ```
+   ```powershell
+   foreach ($role in "roles/cloudbuild.builds.builder","roles/firebaseauth.admin","roles/datastore.user") { gcloud projects add-iam-policy-binding tela-be8bc --member="serviceAccount:550146845284-compute@developer.gserviceaccount.com" --role=$role --condition=None }
+   ```
+   Or in the console: IAM & Admin → IAM (project `tela-be8bc`) → Grant access → that principal → the three roles.
+2. **App Check registration.** The token exchange answers "App not registered" for `Tela Web`. Firebase console → App Check → Apps → Tela Web → **reCAPTCHA** (v3, not Enterprise) → paste the reCAPTCHA **secret key** → Save. Leave enforcement off until the Monitoring tab shows verified requests.
+
+### Console steps (reference: how the project was set up)
 1. **Authentication** → Get started → enable **Google** and **Anonymous**. *(Until then, sign-in shows `auth/configuration-not-found`.)*
 2. **Firestore Database** → Create database → **Production mode**, location **`nam5` (United States)** unless you want somewhere closer. The location is permanent.
 3. **AI Logic** → Get started → **Gemini Developer API** (works on Spark). If it offers to enforce App Check, skip enforcement until step 4 is done.
@@ -75,9 +91,15 @@ Blaze keeps the same free quotas. At hackathon scale the expected bill is cents 
 ```powershell
 npm run deploy
 ```
-This builds everything and deploys Hosting, Functions and rules for both databases to `prod`. Spark-only (until Blaze):
+This builds everything and deploys Hosting, Functions, and rules and indexes for both databases to `prod`. One part at a time:
 ```powershell
 npx firebase deploy --only hosting --project prod
+```
+```powershell
+npx firebase deploy --only functions --project prod
+```
+```powershell
+npx firebase deploy --only firestore --project prod
 ```
 
 ## Feature flags (Functions params)
@@ -87,4 +109,4 @@ npx firebase deploy --only hosting --project prod
 | `DEMO_WORLD` | `true` | Demo mode exists. Set `false` at teardown |
 | `DEMO_DEFAULT_ON` | `false` | New accounts start in Demo mode. Set `true` for the judging window |
 
-Override per project in `functions/.env.prod` (e.g. `DEMO_DEFAULT_ON=true`), then redeploy Functions.
+Values for the real project live in `functions/.env.prod` (committed; flags only, never secrets). Change one (e.g. `DEMO_DEFAULT_ON=true`), then redeploy Functions.

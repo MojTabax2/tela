@@ -48,20 +48,54 @@ async function resolveWorld(user: User): Promise<{ world: World; warning: string
   }
 }
 
+/** Errors meaning the remembered sign-in can never work again (revoked, deleted, disabled). */
+const DEAD_SESSION_CODES = new Set([
+  'auth/invalid-refresh-token',
+  'auth/user-token-expired',
+  'auth/user-disabled',
+  'auth/user-not-found',
+])
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : undefined
+}
+
 let started = false
+/** Bumped on every auth event, so a slow resolve can't overwrite a newer session. */
+let authEpoch = 0
 
 /** Call once at startup. */
 export function startSession(): void {
   if (started) return
   started = true
   onAuthStateChanged(auth, async (user) => {
+    const epoch = ++authEpoch
     if (!user) {
-      useSession.setState({ status: 'signedOut', user: null, world: 'real', warning: null })
+      useSession.setState({ status: 'signedOut', user: null, world: 'real', warning: null, switching: false })
       return
     }
     useSession.setState({ status: 'loading', user })
-    const { world, warning } = await resolveWorld(user)
-    useSession.setState({ status: 'ready', user, world, warning })
+    try {
+      const { world, warning } = await resolveWorld(user)
+      if (epoch === authEpoch) useSession.setState({ status: 'ready', user, world, warning })
+    } catch (error) {
+      if (epoch !== authEpoch) return
+      if (DEAD_SESSION_CODES.has(errorCode(error) ?? '')) {
+        // Firebase only auto-signs-out for some of these; do it for all so the app never hangs.
+        console.warn('[session] stored sign-in is no longer valid; signing out', errorCode(error))
+        await firebaseSignOut(auth)
+        return
+      }
+      console.error('[session] could not read the session token', error)
+      useSession.setState({
+        status: 'ready',
+        user,
+        world: 'real',
+        warning: 'Could not reach the server. Some features may not work.',
+      })
+    }
   })
 }
 
