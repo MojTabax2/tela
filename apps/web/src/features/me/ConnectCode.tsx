@@ -15,6 +15,24 @@ export function ConnectCode() {
   const [note, setNote] = useState<string | null>(null)
   const link = token ? `${window.location.origin}/c/${token}` : ''
 
+  // Arriving from "My code" in the top bar: show it straight away.
+  useEffect(() => {
+    if (window.location.hash !== '#code') return
+    document.getElementById('code')?.scrollIntoView({ block: 'center' })
+    let live = true
+    void callQr().then(
+      (r) => {
+        if (!live) return
+        setToken(r.token)
+        setShown(true)
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+
   useEffect(() => {
     if (!link) return
     let live = true
@@ -48,12 +66,20 @@ export function ConnectCode() {
   }
 
   return (
-    <section className="card p-5">
-      <p className="hud-label">Your Tela code</p>
-      <p className="mt-1 text-[12.5px] text-ink-3">Whoever scans it connects with you right away, on both your maps. Only show or send it to people you know.</p>
+    <section id="code" className="rounded-2xl border-2 border-gold/60 bg-gradient-to-br from-gold/[0.14] via-gold/[0.04] to-transparent p-5 shadow-[0_0_28px_rgba(255,196,90,.12)]">
+      <div className="flex items-center gap-3">
+        <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-gold text-night">
+          <QrCode size={24} />
+        </span>
+        <div>
+          <p className="text-[16px] font-bold text-gold">Your Tela code</p>
+          <p className="text-[12px] text-ink-2">Meet someone? Let them scan it and you're connected.</p>
+        </div>
+      </div>
+      <p className="mt-2 text-[12px] text-ink-3">Whoever scans it connects with you right away, on both your maps. It isn't public: show or send it only to people you know.</p>
       {!shown ? (
-        <button className="btn mt-3" disabled={busy} onClick={() => void load()}>
-          <QrCode size={13} /> {busy ? 'Loading…' : 'Show my code'}
+        <button className="btn btn-primary mt-3 w-full justify-center" disabled={busy} onClick={() => void load()}>
+          <QrCode size={14} /> {busy ? 'Loading…' : 'Show my code'}
         </button>
       ) : (
         <div className="mt-3">

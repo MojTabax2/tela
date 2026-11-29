@@ -8,15 +8,16 @@ import { markNewsRead, setSuggestion, type StoredNews } from '../data/repos/news
 import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
 import { callConnect, callExpand } from '../data/callables.ts'
 import { useProfile } from '../data/profiles.ts'
+import { onMapCommand, takeMapCommand } from '../lib/mapBus.ts'
 import { useDb, useSession } from '../data/session.ts'
 import { ActivityPanel } from '../components/ActivityPanel.tsx'
 import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { relationLabel } from '../features/map/labels.ts'
 import { NodeCard, YouCard } from '../features/map/NodeCard.tsx'
 import { NodeForm, type NodePrefill } from '../features/map/NodeForm.tsx'
-import { MapSearch } from '../features/map/MapSearch.tsx'
 import { OtherCard } from '../features/map/OtherCard.tsx'
 import { FindPanel } from '../features/people/FindPanel.tsx'
+import { OnTelaNudge } from '../features/people/OnTelaNudge.tsx'
 import { RequestPanel } from '../features/people/RequestPanel.tsx'
 import { KeepCard } from '../features/me/YourNews.tsx'
 import { acceptSuggestion } from '../features/news/accept.ts'
@@ -24,7 +25,7 @@ import { BigNewsList } from '../features/news/Events.tsx'
 import { bigNews } from '../features/news/select.ts'
 import { Timeline } from '../features/news/Timeline.tsx'
 import { GraphView } from '../map/GraphView.tsx'
-import { buildGraph, mapAverages, sectorStats, withExpansions, withRoutes, type Expansion, type GNode } from '../map/layout.ts'
+import { buildGraph, mapAverages, sectorStats, setSpread, SPREAD_RANGE, withExpansions, withRoutes, type Expansion, type GNode } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
 import { GRAVITY_GRADIENT, SECTOR_STYLE, VALUE_GRADIENT } from '../map/theme.ts'
 
@@ -89,7 +90,16 @@ export function MapPage() {
     .sort()
     .join('|')
   // Existing stars keep their positions when the data updates (see buildGraph).
-  const graph = useMemo(() => buildGraph(nodes, 'main', false, new Set(unreadKey ? unreadKey.split('|') : [])), [nodes, unreadKey])
+  // Spread (busy maps): stretches the rings; remembered on this device.
+  const [spread, setSpreadState] = useState(() => Number(window.localStorage.getItem('tela.spread')) || 1)
+  const changeSpread = (f: number) => {
+    setSpreadState(f)
+    window.localStorage.setItem('tela.spread', String(f))
+  }
+  const graph = useMemo(() => {
+    setSpread(spread)
+    return buildGraph(nodes, 'main', false, new Set(unreadKey ? unreadKey.split('|') : []))
+  }, [nodes, unreadKey, spread])
   const newsByNode = useMemo(() => {
     const m = new Map<string, StoredNews[]>()
     for (const n of news) m.set(n.item.nodeId, [...(m.get(n.item.nodeId) ?? []), n])
@@ -107,7 +117,9 @@ export function MapPage() {
   const navigate = useNavigate()
   const routed = location.state as { addPerson?: NodePrefill; request?: string; connected?: { nodeId: string; name: string }; connectError?: string } | null
   const addPerson = routed?.addPerson
+  const [initialCmd] = useState(() => takeMapCommand())
   const [panel, setPanel] = useState<Panel>(() => {
+    if (initialCmd?.kind === 'search') return { mode: 'node', id: initialCmd.id }
     if (addPerson) return { mode: 'edit', kind: 'person', prefill: addPerson }
     if (routed?.request) return { mode: 'request', id: routed.request }
     if (routed?.connected) return { mode: 'node', id: routed.connected.nodeId }
@@ -134,7 +146,7 @@ export function MapPage() {
   const reachPaint = requestRoute && routed2.chains.length ? { route: 0, start: routeStart, chains: routed2.chains } : null
 
   // Search: your path to them (you, the place they're attached through, them) stays bright.
-  const [pathIds, setPathIds] = useState<string[] | null>(null)
+  const [pathIds, setPathIds] = useState<string[] | null>(() => (initialCmd?.kind === 'search' ? pathTo(nodes, initialCmd.id) : null))
 
   // Expanding people: You > Linus > Grace. Each step adds that person's connections around their star.
   const [expansions, setExpansions] = useState<Expansion[]>([])
@@ -209,12 +221,16 @@ export function MapPage() {
     const n = expanded.graph.nodes.find((x) => x.id === id)?.stored?.node
     if (n?.linkStatus === 'confirmed' && n.linkedUid) void expand(id, n.linkedUid).catch(() => undefined)
   }
-  const pickFromSearch = (id: string) => {
-    const s = nodes.find((x) => x.id === id)
-    setExpansions([])
-    setPanel({ mode: 'node', id })
-    setPathIds(['you', ...(s?.node.kind === 'person' && s.node.placeId ? [s.node.placeId] : []), id])
-  }
+  const pickFromSearch = useCallback(
+    (id: string) => {
+      setExpansions([])
+      setPanel({ mode: 'node', id })
+      setPathIds(pathTo(nodes, id))
+    },
+    [nodes],
+  )
+  // The top-bar search while the map is on screen.
+  useEffect(() => onMapCommand((c) => c.kind === 'search' && pickFromSearch(c.id)), [pickFromSearch])
 
   const empty = nodesReady && nodes.length === 0
 
@@ -263,15 +279,8 @@ export function MapPage() {
           </div>
         </div>
 
-        <div className="absolute top-[116px] left-5 z-[6] flex items-center gap-1.5">
-          <MapSearch nodes={nodes} onPick={pickFromSearch} />
-          <button className="btn h-[30px] py-0" onClick={() => setPanel({ mode: 'find' })} title="Find someone on Tela (4 facts)">
-            <Search size={13} /> Find on Tela
-          </button>
-        </div>
-
         {expansions.length > 0 && (
-          <div className="absolute top-[154px] left-5 z-[5] flex items-center gap-1 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
+          <div className="absolute top-[118px] left-5 z-[5] flex items-center gap-1 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
             <span className="text-gold">You</span>
             {expansions.map((e, i) => (
               <span key={e.uid} className="flex items-center gap-1">
@@ -287,7 +296,8 @@ export function MapPage() {
           </div>
         )}
 
-        <div className="absolute top-3 right-4 z-[5] flex flex-wrap justify-end gap-2">
+        <div className="absolute top-3 right-4 z-[5] flex flex-col items-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <div className="seg" role="group" aria-label="Map mode">
             {MODES.map((m) => (
               <button key={m.id} aria-pressed={colorMode === m.id} onClick={() => setColorMode(m.id)} title={m.title}>
@@ -305,6 +315,10 @@ export function MapPage() {
             <Crosshair size={13} />
           </button>
         </div>
+          <button className="btn" onClick={() => setPanel({ mode: 'find' })} title="Find someone on Tela (4 facts)">
+            <Search size={13} /> Find on Tela
+          </button>
+        </div>
 
         <div className="absolute bottom-4 left-5 z-[5] font-mono text-[10.5px] tracking-[0.12em] text-ink-3 uppercase">
           <Legend mode={colorMode} />
@@ -312,6 +326,23 @@ export function MapPage() {
             Dim below
             <input type="range" className="value-range w-28" min={0} max={9} step={0.5} value={minValue} onChange={(e) => setMinValue(Number(e.target.value))} aria-label="Dim stars below this value" />
             <b className="w-6 text-ink-2">{minValue ? minValue.toFixed(1) : 'off'}</b>
+          </label>
+          <label className="mt-1 flex items-center gap-2" title="Stretch the sky so busy maps get room">
+            Spread
+            <input
+              type="range"
+              className="value-range w-28"
+              min={SPREAD_RANGE.min}
+              max={SPREAD_RANGE.max}
+              step={SPREAD_RANGE.step}
+              value={spread}
+              onChange={(e) => {
+                changeSpread(Number(e.target.value))
+                setFitKey((k) => k + 1)
+              }}
+              aria-label="Spread the map"
+            />
+            <b className="w-6 text-ink-2">{spread.toFixed(2).replace(/0$/, '')}×</b>
           </label>
         </div>
 
@@ -352,6 +383,7 @@ export function MapPage() {
           {notice && <p className="mb-3 rounded-lg border border-device/40 bg-device/[0.06] px-3 py-2 text-[12.5px] text-ink-2">{notice}</p>}
           {panel.mode === 'feed' && (
             <div className="space-y-5">
+              <OnTelaNudge onOpen={openNode} />
               {warm.length > 0 && (
                 <section className="rounded-xl border border-[#5fc8f0]/30 bg-[#5fc8f0]/[0.04] p-3 text-[12.5px]">
                   <span className="hud-label">Worth warming up</span>
@@ -464,9 +496,10 @@ export function MapPage() {
               prefill={panel.prefill}
               existing={panel.id ? nodes.find((n) => n.id === panel.id) : undefined}
               places={places.filter((p) => p.id !== panel.id)}
-              onSaved={(id) => {
+              onFind={() => setPanel({ mode: 'find' })}
+              onSaved={(id, opts) => {
                 // Found on Tela: send the connection request now that they're on your map.
-                if (panel.prefill?.connect) void callConnect({ nodeId: id }).catch((e) => console.error('[connect]', e))
+                if (panel.prefill?.connect || opts?.connect) void callConnect({ nodeId: id }).catch((e) => console.error('[connect]', e))
                 setPanel({ mode: 'node', id })
               }}
               onCancel={() => setPanel(panel.id ? { mode: 'node', id: panel.id } : { mode: 'feed' })}
@@ -476,6 +509,12 @@ export function MapPage() {
       </aside>
     </div>
   )
+}
+
+/** Your path to someone on your map: you, the place they're attached through (if any), them. */
+function pathTo(nodes: readonly StoredNode[], id: string): string[] {
+  const s = nodes.find((x) => x.id === id)
+  return ['you', ...(s?.node.kind === 'person' && s.node.placeId ? [s.node.placeId] : []), id]
 }
 
 /** The Feed's incentives: light your star, chart your people, unlock Reach. */
@@ -579,6 +618,7 @@ function Tip({ n }: { n: GNode }) {
     <div>
       <div className="font-semibold">
         {n.name} {n.tela && <span className="member ml-1">ON TELA</span>}
+        {n.suggested && <span className="ml-1 rounded bg-gold px-1 font-mono text-[9px] font-bold text-night">ON TELA · CONNECT</span>}
       </div>
       <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-3 uppercase">
         {n.stored ? relationLabel(n.stored) : ''} · closeness {n.value}

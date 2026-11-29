@@ -3,6 +3,7 @@ import { setSuggestion, type StoredNews } from '../../data/repos/news.ts'
 import { useDb, useSession } from '../../data/session.ts'
 import { acceptSuggestion } from './accept.ts'
 import { Birthdays } from './Events.tsx'
+import { Holidays } from './Holidays.tsx'
 import { NewsCard } from './NewsCard.tsx'
 
 const SHOWN = 30
@@ -32,6 +33,7 @@ export function Timeline({ onOpen }: { onOpen: (nodeId: string) => void }) {
       <h2 className="hud-label mb-2">Timeline</h2>
       <div className="space-y-2">
         <Birthdays nodes={nodes} onOpen={onOpen} />
+        <Holidays nodes={nodes} onOpen={onOpen} />
       </div>
       {items.length === 0 ? (
         <p className="mt-2 text-[12.5px] text-ink-3">{pulling ?? 'Nothing new with your people yet. News, milestones and posts from your connections land here.'}</p>

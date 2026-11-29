@@ -8,7 +8,16 @@ import { SECTOR_STYLE } from './theme.ts'
  */
 export const R0 = 74
 export const RK = 36
-export const ringR = (v: number) => R0 + (10 - v) * RK
+/**
+ * Spread: how far apart the rings are (1 = normal). Busy maps stretch the sky so stars and
+ * labels get room; star and label sizes stay the same. Set by the map before it builds.
+ */
+let spread = 1
+export const SPREAD_RANGE = { min: 1, max: 2.5, step: 0.25 } as const
+export function setSpread(f: number): void {
+  spread = Math.min(SPREAD_RANGE.max, Math.max(SPREAD_RANGE.min, f))
+}
+export const ringR = (v: number) => (R0 + (10 - v) * RK) * spread
 export const SKY = () => ringR(0.5) + 34
 export const deg = (d: number) => (d * Math.PI) / 180
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
@@ -48,6 +57,8 @@ export interface GNode {
   newsUnread: boolean
   /** People beyond your map shown by expanding someone: links from you (2 = a friend's friend). */
   depth?: number
+  /** On Tela, matched to this star, but you haven't connected yet: drawn with a gold "+" nudge. */
+  suggested?: boolean
   stored?: StoredNode
   x?: number
   y?: number
@@ -163,6 +174,7 @@ export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false
       tr,
       lw: 0,
       newsUnread: unread?.has(s.id) ?? false,
+      ...(n.linkStatus === 'suggested' && n.linkedUid ? { suggested: true } : {}),
       stored: s,
       ...(place ? { placeId: place.id } : {}),
     }
@@ -539,5 +551,7 @@ export function boxCollide(pad: number): Force {
 
 /** Desktop frames the whole sky; a phone frames the inner rings. */
 export function skyZoom(width: number, height: number, small: boolean): number {
-  return small ? width / (2 * (ringR(3) + 24)) : Math.min(width, height) / (2 * (SKY() + 78))
+  // A stretched sky is framed a little wider, not fully, so the extra room stays visible.
+  const f = Math.sqrt(spread)
+  return (small ? width / (2 * (ringR(3) + 24)) : Math.min(width, height) / (2 * (SKY() + 78))) * (spread / f)
 }

@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
-import { LogOut } from 'lucide-react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { LogOut, QrCode } from 'lucide-react'
 import { useMyData, useNewsPullOnOpen } from '../data/myData.ts'
 import { signOut, useSession } from '../data/session.ts'
 import { TelaMark } from '../components/TelaMark.tsx'
 import { callQrConnect } from '../data/callables.ts'
 import { takePendingConnect } from '../lib/pendingConnect.ts'
+import { MapSearch } from '../features/map/MapSearch.tsx'
+import { sendMapCommand } from '../lib/mapBus.ts'
 
 const NAV = [
   { to: '/', label: 'Map', end: true },
@@ -20,6 +22,9 @@ export function Shell() {
   const warning = useSession((s) => s.warning)
   const unread = useMyData((s) => s.news.filter((n) => !n.item.read).length)
   const unreadInbox = useMyData((s) => s.requests.length)
+  const nodes = useMyData((s) => s.nodes)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   useNewsPullOnOpen()
   usePendingConnect()
 
@@ -48,7 +53,19 @@ export function Shell() {
             </NavLink>
           ))}
         </nav>
-        <button className="btn btn-ghost btn-sm ml-auto" onClick={() => void signOut()}>
+        <div className="ml-auto flex items-center gap-2">
+          <MapSearch
+            nodes={nodes}
+            onPick={(id) => {
+              if (pathname !== '/') void navigate('/')
+              sendMapCommand({ kind: 'search', id })
+            }}
+          />
+          <button className="btn btn-sm border-gold/50 text-gold" onClick={() => void navigate('/me#code')} title="Your Tela code: people scan it to connect with you">
+            <QrCode size={13} /> My code
+          </button>
+        </div>
+        <button className="btn btn-ghost btn-sm" onClick={() => void signOut()}>
           <LogOut size={13} /> Sign out
         </button>
       </header>

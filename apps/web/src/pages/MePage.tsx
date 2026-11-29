@@ -396,8 +396,8 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-        <SignInCard />
         <ConnectCode />
+        <SignInCard />
         <section className="card p-5">
           <div className="flex items-center justify-between">
             <p className="hud-label">Light your star</p>

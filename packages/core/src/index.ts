@@ -13,3 +13,4 @@ export * from "./reach.ts";
 export * from "./news.ts";
 export * from "./facts.ts";
 export * from "./invite.ts";
+export * from "./holidays.ts";

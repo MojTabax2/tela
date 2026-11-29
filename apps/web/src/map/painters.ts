@@ -342,6 +342,33 @@ export function makePainters(st: PaintState) {
       }
     }
 
+    if (n.suggested) {
+      // On Tela, not connected yet: a slowly turning gold ring and a "+" badge.
+      ctx.save()
+      ctx.setLineDash([4, 3])
+      ctx.lineDashOffset = -t / 90
+      ctx.beginPath()
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2)
+      ctx.lineWidth = 1.4
+      ctx.strokeStyle = rgba(GOLD, 0.6 + 0.3 * Math.sin(t / 400))
+      ctx.stroke()
+      ctx.restore()
+      const bx = x - r * 0.8
+      const by = y - r * 0.8
+      ctx.beginPath()
+      ctx.arc(bx, by, 4.6, 0, Math.PI * 2)
+      ctx.fillStyle = rgba(GOLD, 1)
+      ctx.fill()
+      ctx.strokeStyle = '#0b1120'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(bx - 2.4, by)
+      ctx.lineTo(bx + 2.4, by)
+      ctx.moveTo(bx, by - 2.4)
+      ctx.lineTo(bx, by + 2.4)
+      ctx.stroke()
+    }
+
     if (n.newsUnread) {
       const p = (t % 1800) / 1800
       ctx.beginPath()

@@ -47,12 +47,12 @@ export function LinkActions({
   if (n.linkStatus === 'suggested' && n.linkedUid) {
     return (
       <Box tone="gold">
-        <p className="text-[12.5px]">
+        <p className="text-[13.5px]">
           <b className="text-ink">{first} is on Tela.</b> <span className="text-ink-2">Connect your profiles so Reach and news can use the link.</span>
         </p>
         {n.cap != null && <p className="mt-1 text-[12px] text-coral">Not connected yet: your closeness for {first} is capped at {n.cap} until you are.</p>}
-        <button className="btn btn-primary btn-sm mt-2" disabled={busy} onClick={() => void run(async () => setNote(await onConnect()))}>
-          <UserCheck size={13} /> {busy ? 'Connecting…' : 'Connect'}
+        <button className="btn btn-primary mt-2 w-full justify-center" disabled={busy} onClick={() => void run(async () => setNote(await onConnect()))}>
+          <UserCheck size={14} /> {busy ? 'Connecting…' : `Connect with ${first}`}
         </button>
         {error && <p className="mt-1.5 text-[12px] text-coral">{error}</p>}
       </Box>
@@ -83,7 +83,9 @@ export function LinkActions({
 }
 
 function Box({ children, tone }: { children: ReactNode; tone?: 'gold' }) {
-  return <div className={`mb-3 rounded-xl border p-3 ${tone === 'gold' ? 'border-gold/40 bg-gold/[0.06]' : 'border-line'}`}>{children}</div>
+  return (
+    <div className={`mb-3 rounded-xl p-3 ${tone === 'gold' ? 'border-2 border-gold/60 bg-gold/[0.08] shadow-[0_0_22px_rgba(255,196,90,.16)]' : 'border border-line'}`}>{children}</div>
+  )
 }
 
 /** "Invite to Tela" through the contacts saved on this star. */

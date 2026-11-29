@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, Search, UserCheck, X } from 'lucide-react'
+import { callFind } from '../../data/callables.ts'
+import { useMyData } from '../../data/myData.ts'
 import {
   applyValueDelta,
   CONNECTION_LABELS,
@@ -62,7 +64,9 @@ interface Props {
   /** A new person you just connected with (an accepted Inbox request): linked to their profile. */
   prefill?: NodePrefill | undefined
   places: StoredNode[]
-  onSaved: (id: string) => void
+  onSaved: (id: string, opts?: { connect?: boolean }) => void
+  /** Open Find on Tela instead (shown on top of a new person or place). */
+  onFind?: () => void
   onCancel: () => void
 }
 
@@ -71,9 +75,10 @@ interface Props {
  * refined from your notes; traits are structured privately. AI never shows errors here:
  * if it can't help, the form simply works without it.
  */
-export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }: Props) {
+export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel, onFind }: Props) {
   const db = useDb()
   const uid = useSession((s) => s.user?.uid)
+  const allNodes = useMyData((s) => s.nodes)
   const e = existing?.node
   const person = e?.kind === 'person' ? e : undefined
   const placeNode = e?.kind === 'place' ? e : undefined
@@ -238,6 +243,44 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
     return Object.keys(errs).length ? null : out
   }
 
+  // Auto-find: with 4 facts (full name, email, phone, birthday) Tela quietly checks whether they're
+  // on Tela and offers to link and connect when you save. Never for someone already linked.
+  const [found, setFound] = useState<{ uid: string; name: string; role?: string | undefined } | null>(null)
+  const [linkFound, setLinkFound] = useState(false)
+  const canLink = kind === 'person' && !pre && (!e || e.linkStatus === 'none' || e.linkStatus === 'suggested')
+  const em = checkEmail(email)
+  const ph = phone.trim() ? checkPhone(phone, LOCAL_COUNTRY) : null
+  const findQuery = {
+    firstName: firstName.trim(),
+    ...(lastName.trim() ? { lastName: lastName.trim() } : {}),
+    ...(em.ok ? { email: em.value } : {}),
+    ...(ph?.ok ? { phone: ph.value.e164 } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(dob) ? { dob } : {}),
+  }
+  const factCount = (findQuery.firstName && findQuery.lastName ? 1 : 0) + (findQuery.email ? 1 : 0) + (findQuery.phone ? 1 : 0) + (findQuery.dob ? 1 : 0)
+  const findKey = canLink && factCount >= 4 ? JSON.stringify(findQuery) : ''
+  useEffect(() => {
+    if (!findKey) return
+    let live = true
+    const timer = setTimeout(() => {
+      callFind(JSON.parse(findKey) as Parameters<typeof callFind>[0]).then(
+        (r) => {
+          if (!live) return
+          setFound(r.found && r.found.uid !== e?.linkedUid ? r.found : null)
+          setLinkFound(false)
+        },
+        () => undefined,
+      )
+    }, 800)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [findKey, e?.linkedUid])
+  const onTela = findKey ? found : null
+  // Already linked to one of your stars: say so instead of offering a duplicate.
+  const already = onTela ? allNodes.find((x) => x.node.linkedUid === onTela.uid && x.id !== existing?.id) : undefined
+
   const onSubmit = async (ev: FormEvent) => {
     ev.preventDefault()
     setSubmitted(true)
@@ -255,8 +298,8 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
       traits,
       socials: v.socials,
       newsPull,
-      linkStatus: e?.linkStatus ?? (pre ? (pre.linkStatus ?? 'confirmed') : 'none'),
-      linkedUid: e?.linkedUid ?? pre?.linkedUid,
+      linkStatus: onTela && !already && linkFound ? ('suggested' as const) : (e?.linkStatus ?? (pre ? (pre.linkStatus ?? 'confirmed') : 'none')),
+      linkedUid: onTela && !already && linkFound ? onTela.uid : (e?.linkedUid ?? pre?.linkedUid),
       publicEntityId: e?.publicEntityId,
       hidden: e?.hidden ?? false,
       source: e?.source ?? (pre ? 'backfill' : 'manual'),
@@ -291,9 +334,9 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
     try {
       if (existing) {
         await updateNode(db, uid, existing, parsed.data)
-        onSaved(existing.id)
+        onSaved(existing.id, { connect: !!(onTela && !already && linkFound) })
       } else {
-        onSaved(await createNode(db, uid, parsed.data))
+        onSaved(await createNode(db, uid, parsed.data), { connect: !!(onTela && !already && linkFound) })
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -305,7 +348,33 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
 
   return (
     <form onSubmit={onSubmit} className="text-[13px]">
+      {!existing && !pre && onFind && (
+        <button type="button" className="mb-3 flex w-full items-center gap-2 rounded-xl border border-gold/40 bg-gold/[0.06] px-3 py-2 text-left text-[12.5px] hover:border-gold" onClick={onFind}>
+          <Search size={14} className="text-gold" />
+          <span className="flex-1">
+            <b className="text-ink">{kind === 'person' ? 'Already on Tela?' : 'Looking for a person?'}</b> <span className="text-ink-2">Find them on Tela and connect.</span>
+          </span>
+          <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-gold uppercase">Find on Tela</span>
+        </button>
+      )}
       <p className="hud-label mb-3">{existing ? `Edit ${kind}` : kind === 'person' ? 'Add a person' : 'Add a place'}</p>
+      {onTela && already && (
+        <p className="mb-3 rounded-xl border border-line px-3 py-2 text-[12.5px] text-ink-2">
+          {onTela.name} is on Tela and already on your map as <b className="text-ink">{already.node.name}</b>.
+        </p>
+      )}
+      {onTela && !already && (
+        <div className="mb-3 rounded-xl border-2 border-gold/60 bg-gold/[0.08] p-3 shadow-[0_0_18px_rgba(255,196,90,.15)]">
+          <p className="text-[13px]">
+            <b className="text-ink">{onTela.name}</b> <span className="member ml-1">ON TELA</span>
+            {onTela.role && <span className="block text-[12px] text-ink-2">{onTela.role}</span>}
+          </p>
+          <label className="mt-2 flex items-center gap-2 text-[12.5px]">
+            <input type="checkbox" className="accent-[var(--color-gold)]" checked={linkFound} onChange={(ev) => setLinkFound(ev.target.checked)} />
+            <UserCheck size={13} className="text-gold" /> That's them: connect when I save
+          </label>
+        </div>
+      )}
 
       {kind === 'person' ? (
         <div className="grid grid-cols-2 gap-2">
