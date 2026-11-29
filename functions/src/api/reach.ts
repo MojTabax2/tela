@@ -16,7 +16,8 @@ import {
 import { CALLABLE_INVOKER, ENFORCE_APP_CHECK } from "../config.ts";
 import { dbFor, worldOf } from "../lib/world.ts";
 
-type Edges = Record<string, { r: number; faint?: boolean }>;
+/** A routable edge: the owner's rating, whether it's faint, and how they know them (ConnectionType). */
+type Edges = Record<string, { r: number; faint?: boolean; type?: string }>;
 type Adjacency = Record<string, Edges>;
 
 const CACHE_MS = 120_000;
@@ -25,11 +26,11 @@ const cache = new Map<World, { at: number; adj: Adjacency }>();
 /** adj/{uid}.out → routable edges: other Tela users (u:) and public entities (e:). Private-only nodes (n:) don't route. */
 function toEdges(out: unknown): Edges {
   const edges: Edges = {};
-  for (const [key, v] of Object.entries((out ?? {}) as Record<string, { r?: unknown; faint?: unknown }>)) {
+  for (const [key, v] of Object.entries((out ?? {}) as Record<string, { r?: unknown; faint?: unknown; type?: unknown }>)) {
     if (typeof v?.r !== "number") continue;
-    const faint = v.faint === true;
-    if (key.startsWith("u:")) edges[key.slice(2)] = faint ? { r: v.r, faint } : { r: v.r };
-    else if (key.startsWith("e:")) edges[key] = faint ? { r: v.r, faint } : { r: v.r };
+    const edge = { r: v.r, ...(v.faint === true ? { faint: true } : {}), ...(typeof v.type === "string" ? { type: v.type } : {}) };
+    if (key.startsWith("u:")) edges[key.slice(2)] = edge;
+    else if (key.startsWith("e:")) edges[key] = edge;
   }
   return edges;
 }
@@ -127,12 +128,16 @@ export const reachV1 = onCall(
         path: r.path,
         probability: r.probability,
         weakest: r.weakest,
-        hops: r.hops.map((h, i) => ({
-          from: h.from,
-          to: h.to,
-          band: bandOf(h.strength),
-          ...(i === 0 && mine[h.to] ? { yours: mine[h.to]!.r } : {}),
-        })),
+        hops: r.hops.map((h, i) => {
+          const type = adjacency[h.from]?.[h.to]?.type;
+          return {
+            from: h.from,
+            to: h.to,
+            band: bandOf(h.strength),
+            ...(i === 0 && mine[h.to] ? { yours: mine[h.to]!.r } : {}),
+            ...(type ? { type } : {}),
+          };
+        }),
       })),
       overall: result.overall,
       searched: result.searched,

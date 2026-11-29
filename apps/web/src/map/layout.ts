@@ -65,6 +65,8 @@ export interface GLink {
   hop?: number
   band?: string
   yours?: number
+  /** How the person passing the ask on knows the next person (ConnectionType), for the hover card. */
+  relation?: string
 }
 
 export interface Graph {
@@ -214,16 +216,37 @@ export function settle(nodes: GNode[], iterations = 320): void {
   }
 }
 
-/** People per sector and their average closeness (the sector labels' stats). */
-export function sectorStats(graph: Graph): Record<Sector, { n: number; avg: number }> {
-  const out = { family: { n: 0, avg: 0 }, friends: { n: 0, avg: 0 }, work: { n: 0, avg: 0 }, community: { n: 0, avg: 0 } }
+/** Per sector: people, their average closeness, and the average gravity of those rated. */
+export interface SectorStat {
+  n: number
+  avg: number
+  /** How many have a gravity rating, and their average gravity. */
+  gN: number
+  gAvg: number
+}
+
+export function sectorStats(graph: Graph): Record<Sector, SectorStat> {
+  const blank = (): SectorStat => ({ n: 0, avg: 0, gN: 0, gAvg: 0 })
+  const out: Record<Sector, SectorStat> = { family: blank(), friends: blank(), work: blank(), community: blank() }
   for (const n of graph.nodes) {
     if (n.kind !== 'person' || !n.sector) continue
     const c = out[n.sector]
     c.avg = (c.avg * c.n + n.value) / (c.n + 1)
     c.n += 1
+    if (n.gravity != null) {
+      c.gAvg = (c.gAvg * c.gN + n.gravity) / (c.gN + 1)
+      c.gN += 1
+    }
   }
   return out
+}
+
+/** Map-wide averages for the HUD. */
+export function mapAverages(graph: Graph): { people: number; closeness: number; rated: number; gravity: number } {
+  const people = graph.nodes.filter((n) => n.kind === 'person')
+  const rated = people.filter((n) => n.gravity != null)
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0)
+  return { people: people.length, closeness: avg(people.map((n) => n.value)), rated: rated.length, gravity: avg(rated.map((n) => n.gravity!)) }
 }
 
 /* ---------- Reach overlay ---------- */
@@ -231,7 +254,7 @@ export function sectorStats(graph: Graph): Record<Sector, { n: number; avg: numb
 interface ReachLike {
   target: { id: string }
   people: Record<string, { id: string; name: string; role?: string | undefined; kind: 'you' | 'person' | 'entity' }>
-  routes: Array<{ path: string[]; hops: Array<{ band: string; yours?: number | undefined }> }>
+  routes: Array<{ path: string[]; hops: Array<{ band: string; yours?: number | undefined; type?: string | undefined }> }>
 }
 
 /**
@@ -339,6 +362,7 @@ export function withRoutes(base: Graph, reach: ReachLike | null): { graph: Graph
         hop: hi,
         ...(hop?.band ? { band: hop.band } : {}),
         ...(hop?.yours != null ? { yours: hop.yours } : {}),
+        ...(hop?.type ? { relation: hop.type } : {}),
       })
     })
     chains.push(chain.map((n) => n.id))

@@ -5,10 +5,10 @@ import { gravityWord } from '@tela/core'
 import { gravityRgb, rgba, valueRgb, valueWord } from '../../map/theme.ts'
 
 const EMPTY_COUNTS = {
-  family: { n: 0, avg: 0 },
-  friends: { n: 0, avg: 0 },
-  work: { n: 0, avg: 0 },
-  community: { n: 0, avg: 0 },
+  family: { n: 0, avg: 0, gN: 0, gAvg: 0 },
+  friends: { n: 0, avg: 0, gN: 0, gAvg: 0 },
+  work: { n: 0, avg: 0, gN: 0, gAvg: 0 },
+  community: { n: 0, avg: 0, gN: 0, gAvg: 0 },
 }
 const tilePainters = makePainters({
   colorMode: 'closeness',

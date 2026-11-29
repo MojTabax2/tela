@@ -1,5 +1,5 @@
 import type { PlaceType, Sector } from '@tela/core'
-import { clamp, deg, labelByDefault, radiusOf, ringR, SKY, type GLink, type GNode, type SizeBy } from './layout.ts'
+import { clamp, deg, labelByDefault, radiusOf, ringR, SKY, type GLink, type GNode, type SectorStat, type SizeBy } from './layout.ts'
 import { CORAL, FAINT, GOLD, gravityRgb, hexRgb, LIT, QUIET, rgba, SECTOR_STYLE, UNRATED, valueRgb, type Rgb } from './theme.ts'
 
 /**
@@ -19,7 +19,7 @@ export interface PaintState {
   small: boolean
   dense: boolean
   minValue: number
-  sectorCounts: Record<Sector, { n: number; avg: number }>
+  sectorCounts: Record<Sector, SectorStat>
   /** Your profile completeness, 0–100: drawn as the gold arc that lights up around you. */
   profileScore: number
   /** Reach overlay: the active route lights up hop by hop from `start` (ms); chains = map ids per route. */
@@ -565,9 +565,32 @@ export function makePainters(st: PaintState) {
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
       ctx.font = `600 ${(st.small ? 8 : 9.5) / k}px ${MONO}`
       ctx.fillStyle = 'rgba(167,177,200,.8)'
-      ctx.fillText(stats.n ? `${stats.n} · AVG ${stats.avg.toFixed(1)}` : 'EMPTY', x, y + 15 / k)
+      const g = stats.gN ? stats.gAvg.toFixed(1) : '–'
+      const line = !stats.n
+        ? 'EMPTY'
+        : st.colorMode === 'gravity'
+          ? `${stats.n} · AVG GRAVITY ${g}`
+          : st.colorMode === 'both'
+            ? `${stats.n} · CLOSE ${stats.avg.toFixed(1)} · GRAVITY ${g}`
+            : `${stats.n} · AVG ${stats.avg.toFixed(1)}`
+      ctx.fillText(line, x, y + 15 / k)
     }
     ctx.restore()
+  }
+
+  /** Hover area for links: only the lit hops of the active Reach route. */
+  function linkPointer(l: GLink, color: string, ctx: CanvasRenderingContext2D, k: number) {
+    if (l.kind !== 'route' || !st.reach || l.route !== st.reach.route || l.hop == null || hopProgress(l.hop) < 1) return
+    const s = l.source
+    const t = l.target
+    if (typeof s !== 'object' || typeof t !== 'object') return
+    ctx.strokeStyle = color
+    ctx.lineWidth = 20 / k // generous hover target (~20 px on screen)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(s.x ?? 0, s.y ?? 0)
+    ctx.lineTo(t.x ?? 0, t.y ?? 0)
+    ctx.stroke()
   }
 
   function pointer(n: GNode, color: string, ctx: CanvasRenderingContext2D) {
@@ -578,7 +601,7 @@ export function makePainters(st: PaintState) {
     ctx.fill()
   }
 
-  return { paintNode, paintLink, paintBackdrop, pointer, colorOf }
+  return { paintNode, paintLink, paintBackdrop, pointer, linkPointer, colorOf }
 }
 
 /** Star field background, drawn once per size. */

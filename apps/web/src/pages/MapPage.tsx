@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Crosshair, Hexagon, Lock, UserPlus } from 'lucide-react'
-import { profileCompleteness, reachUnlock, SECTORS, warmUpCandidates, type ChecklistItem, type Sector, type UnlockState } from '@tela/core'
+import { profileCompleteness, reachUnlock, warmUpCandidates, type ChecklistItem, type UnlockState } from '@tela/core'
 import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
 import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
@@ -12,7 +12,7 @@ import { relationLabel } from '../features/map/labels.ts'
 import { NodeCard, YouCard } from '../features/map/NodeCard.tsx'
 import { NodeForm } from '../features/map/NodeForm.tsx'
 import { GraphView } from '../map/GraphView.tsx'
-import { buildGraph, type GNode } from '../map/layout.ts'
+import { buildGraph, mapAverages, sectorStats, type GNode } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
 import { GRAVITY_GRADIENT, SECTOR_STYLE, VALUE_GRADIENT } from '../map/theme.ts'
 
@@ -68,23 +68,15 @@ export function MapPage() {
   const graph = useMemo(() => buildGraph(nodes, 'main'), [nodes])
 
   const [panel, setPanel] = useState<Panel>({ mode: 'feed' })
-  const [colorMode, setColorMode] = useState<ColorMode>('closeness')
+  // Both by default: your line to each star = closeness, the star itself = gravity.
+  const [colorMode, setColorMode] = useState<ColorMode>('both')
   const [minValue, setMinValue] = useState(0)
   const [fitKey, setFitKey] = useState(0)
 
   const people = graph.nodes.filter((n) => n.kind === 'person')
   const placeCount = graph.nodes.filter((n) => n.kind === 'place').length
-  const avg = people.length ? people.reduce((s, n) => s + n.value, 0) / people.length : 0
-  const sectorCounts = useMemo(() => {
-    const out = Object.fromEntries(SECTORS.map((s) => [s, { n: 0, avg: 0 }])) as Record<Sector, { n: number; avg: number }>
-    for (const n of graph.nodes) {
-      if (n.kind !== 'person' || !n.sector) continue
-      const c = out[n.sector]
-      c.avg = (c.avg * c.n + n.value) / (c.n + 1)
-      c.n += 1
-    }
-    return out
-  }, [graph])
+  const averages = useMemo(() => mapAverages(graph), [graph])
+  const sectorCounts = useMemo(() => sectorStats(graph), [graph])
 
   const places = nodes.filter((n) => n.node.kind === 'place')
   const insights = useAiInsights((s) => s.on)
@@ -123,9 +115,17 @@ export function MapPage() {
           <div>
             <b className="text-ink-2">{people.length}</b> people · <b className="text-ink-2">{placeCount}</b> places
           </div>
-          <div>
-            avg closeness <b className="text-ink-2">{avg.toFixed(1)}</b>
-          </div>
+          {colorMode !== 'gravity' && (
+            <div>
+              avg closeness <b className="text-gold">{averages.closeness.toFixed(1)}</b>
+            </div>
+          )}
+          {(colorMode === 'gravity' || colorMode === 'both') && (
+            <div>
+              avg gravity <b className="text-[#7fd6f7]">{averages.rated ? averages.gravity.toFixed(1) : '–'}</b>
+              <span className="text-ink-3"> · {averages.rated}/{averages.people} rated</span>
+            </div>
+          )}
           <div>
             your star <b className="text-gold">{profileC.score}% lit</b>
           </div>

@@ -60,6 +60,8 @@ export const ReachHopV1 = z.object({
   band: z.enum(REACH_BANDS),
   /** Your own rating, on your first hop only. */
   yours: z.number().optional(),
+  /** How `from` knows `to` (a ConnectionType, e.g. "close_friend"), when known. */
+  type: z.string().optional(),
 });
 export type ReachHopV1 = z.infer<typeof ReachHopV1>;
 

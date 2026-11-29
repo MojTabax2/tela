@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import ForceGraph2D, { type ForceGraphMethods } from 'react-force-graph-2d'
 import type { Sector } from '@tela/core'
-import { boxCollide, ringForce, skyZoom, type GLink, type GNode, type Graph } from './layout.ts'
+import { boxCollide, ringForce, skyZoom, type GLink, type GNode, type Graph, type SectorStat } from './layout.ts'
 import { makePainters, paintStars, type ColorMode, type PaintState } from './painters.ts'
 
 export interface GraphViewProps {
@@ -9,7 +9,7 @@ export interface GraphViewProps {
   colorMode: ColorMode
   minValue: number
   selectedId: string | null
-  sectorCounts: Record<Sector, { n: number; avg: number }>
+  sectorCounts: Record<Sector, SectorStat>
   /** Your profile completeness (0–100), lit around your star. */
   profileScore?: number
   /** Reach overlay (route lighting). */
@@ -21,6 +21,8 @@ export interface GraphViewProps {
   fitKey?: number
   small?: boolean
   tooltip?: (node: GNode) => ReactNode
+  /** Hover card for a link (Reach hops). */
+  linkTooltip?: (link: GLink) => ReactNode
 }
 
 /**
@@ -40,6 +42,7 @@ export function GraphView({
   fitKey = 0,
   small = false,
   tooltip,
+  linkTooltip,
 }: GraphViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const starsRef = useRef<HTMLCanvasElement>(null)
@@ -47,6 +50,7 @@ export function GraphView({
   const fgRef = useRef<ForceGraphMethods<GNode, GLink> | undefined>(undefined)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [hover, setHover] = useState<GNode | null>(null)
+  const [hoverLink, setHoverLink] = useState<GLink | null>(null)
 
   // Mutable paint state, read by the painters every frame (no React re-render needed).
   // Only effects and canvas/event callbacks touch these refs.
@@ -134,6 +138,12 @@ export function GraphView({
           nodePointerAreaPaint={(n, color, ctx) => P().pointer(n, color, ctx)}
           linkCanvasObjectMode={() => 'replace'}
           linkCanvasObject={(l, ctx, k) => P().paintLink(l as GLink, ctx, k)}
+          linkPointerAreaPaint={(l, color, ctx, k) => P().linkPointer(l as GLink, color, ctx, k)}
+          onLinkHover={(l) => {
+            const link = linkTooltip && l ? (l as GLink) : null
+            setHoverLink(link)
+            if (wrapRef.current && !paintRef.current.hoverId) wrapRef.current.style.cursor = link ? 'help' : 'default'
+          }}
           onRenderFramePre={(ctx, k) => P().paintBackdrop(ctx, k)}
           autoPauseRedraw={false}
           warmupTicks={0}
@@ -154,9 +164,9 @@ export function GraphView({
       )}
       <div
         ref={tipRef}
-        className={`panel pointer-events-none absolute z-10 max-w-[260px] min-w-[180px] rounded-xl px-3 py-2.5 shadow-2xl ${hover && tooltip ? '' : 'hidden'}`}
+        className={`panel pointer-events-none absolute z-10 max-w-[260px] min-w-[180px] rounded-xl px-3 py-2.5 shadow-2xl ${(hover && tooltip) || (hoverLink && linkTooltip) ? '' : 'hidden'}`}
       >
-        {hover && tooltip?.(hover)}
+        {hover && tooltip ? tooltip(hover) : hoverLink && linkTooltip ? linkTooltip(hoverLink) : null}
       </div>
     </div>
   )

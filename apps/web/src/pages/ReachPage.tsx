@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Copy, Lock, Search } from 'lucide-react'
 import { collection, getDocs } from 'firebase/firestore'
-import { profileCompleteness, profileNameParts, reachUnlock, type ReachV1Response } from '@tela/core'
+import { CONNECTION_LABELS, profileCompleteness, profileNameParts, reachUnlock, type ReachV1Response } from '@tela/core'
 import { runAi } from '../ai/index.ts'
 import { draftAskTask } from '../ai/tasks/draftAsk.ts'
 import { callReach } from '../data/callables.ts'
@@ -12,7 +12,7 @@ import { InferenceBadge } from '../components/InferenceBadge.tsx'
 import { StarField } from '../components/StarField.tsx'
 import { relationLabel } from '../features/map/labels.ts'
 import { GraphView } from '../map/GraphView.tsx'
-import { buildGraph, sectorStats, withRoutes } from '../map/layout.ts'
+import { buildGraph, sectorStats, withRoutes, type GLink } from '../map/layout.ts'
 import type { AiResult } from '../ai/index.ts'
 
 interface Target {
@@ -129,6 +129,7 @@ function ReachConsole() {
           reach={reachPaint}
           fitIds={reachPaint ? chains[routeIdx] : undefined}
           onSelect={() => {}}
+          linkTooltip={(l) => <HopCard link={l} />}
         />
         <div className="pointer-events-none absolute top-4 left-5 z-[5] font-mono text-[10.5px] leading-[1.8] tracking-[0.12em] text-ink-3 uppercase">
           <div className="text-[11.5px] font-bold tracking-[0.22em] text-gold">TELA · REACH</div>
@@ -218,7 +219,11 @@ function ReachConsole() {
                         <div className="mt-2 flex flex-wrap items-center gap-1 text-[11.5px]">
                           <span>You</span>
                           {r.hops.map((h) => (
-                            <span key={h.to} className="inline-flex items-center gap-1">
+                            <span
+                              key={h.to}
+                              className="inline-flex items-center gap-1"
+                              title={h.type ? `${h.from === r.path[0] ? 'You' : nameOf(h.from)} → ${nameOf(h.to)}: ${relationWord(h.type)}` : undefined}
+                            >
                               <span className="text-ink-3">→</span>
                               <span>{nameOf(h.to).split(' ')[0]}</span>
                               <Band band={h.band} yours={h.yours} />
@@ -268,6 +273,32 @@ function ReachConsole() {
           )}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** "Close friend", "Coworker"… for a ConnectionType string. */
+function relationWord(type: string): string {
+  return (CONNECTION_LABELS as Record<string, string>)[type] ?? type.replace(/_/g, ' ')
+}
+
+/** Hover card for a lit hop: who knows whom, how, and how strong the hop is. */
+function HopCard({ link }: { link: GLink }) {
+  const from = typeof link.source === 'object' ? link.source : null
+  const to = typeof link.target === 'object' ? link.target : null
+  if (!from || !to) return null
+  return (
+    <div>
+      <div className="font-semibold">
+        {from.kind === 'you' ? 'You' : from.name} → {to.name}
+      </div>
+      <div className="mt-0.5 text-[12.5px] text-ink-2">
+        {link.relation ? relationWord(link.relation) : 'Connected on Tela'}
+        {from.kind === 'you' ? '' : ` (as ${from.name.split(' ')[0]} describes it)`}
+      </div>
+      <div className="mt-1.5">
+        <Band band={link.band ?? 'good'} yours={link.yours} />
+      </div>
     </div>
   )
 }
