@@ -206,6 +206,9 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
       await assertFails(setDoc(ref, person("Dean", { value: 6 })));
       await assertFails(setDoc(ref, person("Dean", { value: 6, cap: 10 })));
       await assertSucceeds(setDoc(ref, person("Dean", { value: 6, cap: 7 })));
+      // Crush state too: only Functions write it.
+      await assertFails(setDoc(doc(as("alice"), "users/alice/nodes/crushy"), person("Dean", { crush: "secret" })));
+      await assertFails(setDoc(ref, person("Dean", { value: 6, cap: 7, crush: "mutual" })));
     });
 
     it("can be deleted by an onboarded owner", async () => {

@@ -19,6 +19,7 @@ export type PlaceType = (typeof PLACE_TYPES)[number];
 /** Connection types for people. */
 export const CONNECTION_TYPES = [
   "partner",
+  "ex",
   "family",
   "close_friend",
   "friend",

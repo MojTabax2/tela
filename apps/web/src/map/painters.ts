@@ -342,6 +342,44 @@ export function makePainters(st: PaintState) {
       }
     }
 
+    if (n.rel) {
+      // Romance: a ring spread from pink to violet (pinker for a partner, more violet for an ex).
+      const pink: Rgb = [255, 111, 181]
+      const violet: Rgb = [143, 107, 255]
+      const tilt = n.rel === 'partner' ? 0 : n.rel === 'mutual' ? 0.25 : n.rel === 'crush' ? 0.5 : 0.85
+      const g = ctx.createConicGradient(t / 2400, x, y)
+      g.addColorStop(0, rgba(pink, 1 - tilt * 0.6))
+      g.addColorStop(0.5, rgba(violet, 0.75 + tilt * 0.25))
+      g.addColorStop(1, rgba(pink, 1 - tilt * 0.6))
+      ctx.beginPath()
+      ctx.arc(x, y, r + 4, 0, Math.PI * 2)
+      ctx.lineWidth = n.rel === 'ex' ? 1.2 : 2
+      ctx.strokeStyle = g
+      ctx.stroke()
+      if (n.rel === 'partner' || n.rel === 'mutual') {
+        // Filled heart for your partner; an empty one for a mutual crush.
+        // Bottom-right, clear of the news dot (top-right) and the on-Tela "+" (top-left).
+        const hx = x + r * 0.85
+        const hy = y + r * 0.85
+        const hs = 4.2
+        ctx.beginPath()
+        ctx.moveTo(hx, hy + hs * 0.9)
+        ctx.bezierCurveTo(hx - hs * 1.6, hy - hs * 0.2, hx - hs * 0.8, hy - hs * 1.5, hx, hy - hs * 0.6)
+        ctx.bezierCurveTo(hx + hs * 0.8, hy - hs * 1.5, hx + hs * 1.6, hy - hs * 0.2, hx, hy + hs * 0.9)
+        ctx.closePath()
+        if (n.rel === 'partner') {
+          ctx.fillStyle = rgba(pink, 1)
+          ctx.fill()
+        } else {
+          ctx.fillStyle = '#0b1120'
+          ctx.fill()
+          ctx.lineWidth = 1.3
+          ctx.strokeStyle = rgba(pink, 1)
+          ctx.stroke()
+        }
+      }
+    }
+
     if (n.suggested) {
       // On Tela, not connected yet: a slowly turning gold ring and a "+" badge.
       ctx.save()

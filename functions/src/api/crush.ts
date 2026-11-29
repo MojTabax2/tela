@@ -31,7 +31,8 @@ export const crushV1 = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, invoker: CAL
   const world = worldOf(request);
   const db = dbFor(world);
 
-  const node = parseMapNode((await db.doc(`users/${uid}/nodes/${parsed.data.nodeId}`).get()).data());
+  const nodeRef = db.doc(`users/${uid}/nodes/${parsed.data.nodeId}`);
+  const node = parseMapNode((await nodeRef.get()).data());
   if (!node.success || node.data.kind !== "person" || node.data.linkStatus !== "confirmed" || !node.data.linkedUid) {
     throw new HttpsError("failed-precondition", "Crushes are for people you're connected with on Tela.");
   }
@@ -50,9 +51,23 @@ export const crushV1 = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, invoker: CAL
     return (((await db.doc(`crushes/${to}`).get()).get("to") as string[] | undefined) ?? []).includes(uid);
   };
 
+  /** Your own star shows it to you (owner-only); theirs for you turns "mutual" when it is. */
+  const mark = async (state: "secret" | "mutual" | null) => {
+    if ((node.data.crush ?? null) !== state) await nodeRef.update({ crush: state ?? FieldValue.delete() });
+  };
+  const markTheirs = async (state: "secret" | "mutual") => {
+    const theirs = await db.collection(`users/${to}/nodes`).where("linkedUid", "==", uid).get();
+    await Promise.all(theirs.docs.filter((d) => d.get("crush")).map((d) => d.ref.update({ crush: state })));
+  };
+
   if (on === undefined) {
-    if (!active.includes(to)) return { status: "off" };
-    return { status: (await theyCrush()) ? "mutual" : "secret" };
+    if (!active.includes(to)) {
+      await mark(null);
+      return { status: "off" };
+    }
+    const mutual = await theyCrush();
+    await mark(mutual ? "mutual" : "secret");
+    return { status: mutual ? "mutual" : "secret" };
   }
   if (on === active.includes(to)) return { status: on ? ((await theyCrush()) ? "mutual" : "secret") : "off" };
 
@@ -64,6 +79,7 @@ export const crushV1 = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, invoker: CAL
 
   if (!on) {
     await mineRef.set({ to: FieldValue.arrayRemove(to), changedAt: new Date().toISOString() }, { merge: true });
+    await Promise.all([mark(null), markTheirs("secret")]);
     return { status: "off" };
   }
   await mineRef.set({ to: FieldValue.arrayUnion(to), changedAt: new Date().toISOString() }, { merge: true });
@@ -76,8 +92,10 @@ export const crushV1 = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, invoker: CAL
       // Synthetic demo people have no inbox.
       them.get("synthetic") === true ? Promise.resolve() : db.doc(`users/${to}/notifications/crush-${uid}`).set({ kind: "crush", title: `It's mutual with ${firstNameOf(me.data())} 💘`, read: false, createdAt: at }),
     ]);
+    await Promise.all([mark("mutual"), markTheirs("mutual")]);
     return { status: "mutual" };
   }
+  await mark("secret");
   if (await hasConfirmedPartner(db, to)) return { status: "unavailable" };
   return { status: "secret" };
 });

@@ -45,6 +45,7 @@ export async function confirmedConnections(db: Firestore, uid: string): Promise<
 /** A rating that fits how someone describes the link, for synthetic demo users who "accept" (they have no map). */
 export const DEMO_RATING: Record<string, number> = {
   partner: 9.5,
+  ex: 3,
   family: 8,
   close_friend: 8,
   friend: 6,

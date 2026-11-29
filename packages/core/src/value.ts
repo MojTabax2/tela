@@ -26,6 +26,7 @@ export function isValidValue(value: number): boolean {
 /** Default value by connection type (docs/04-connection-algorithm.md §8). */
 const TYPE_PRIOR: Readonly<Record<ConnectionType, number>> = {
   partner: 9.5,
+  ex: 3,
   family: 8,
   close_friend: 8,
   business_partner: 6.5,

@@ -47,6 +47,11 @@ const NodeBase = z.object({
    * until you're connected (docs/03 §4). Rules keep it server-only.
    */
   cap: z.number().min(VALUE_MIN).max(VALUE_MAX).optional(),
+  /**
+   * Your secret crush on them ("secret"), or it's mutual ("mutual"). Written only by Functions on
+   * your own star (owner-only), so the map can show it to you; nobody else ever sees it.
+   */
+  crush: z.enum(["secret", "mutual"]).optional(),
   publicEntityId: z.string().optional(),
   hidden: z.boolean().default(false),
   source: z.enum(NODE_SOURCES).default("manual"),
@@ -104,6 +109,7 @@ export type Sector = (typeof SECTORS)[number];
 
 const PERSON_SECTOR: Readonly<Record<ConnectionType, Sector>> = {
   partner: "family",
+  ex: "friends",
   family: "family",
   close_friend: "friends",
   friend: "friends",
@@ -138,6 +144,7 @@ export function sectorOf(node: Pick<MapNode, "kind" | "type">): Sector {
 
 export const CONNECTION_LABELS: Readonly<Record<ConnectionType, string>> = {
   partner: "Partner",
+  ex: "Ex",
   family: "Family",
   close_friend: "Close friend",
   friend: "Friend",

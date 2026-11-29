@@ -59,6 +59,11 @@ export interface GNode {
   depth?: number
   /** On Tela, matched to this star, but you haven't connected yet: drawn with a gold "+" nudge. */
   suggested?: boolean
+  /**
+   * Romance, drawn with a pink-to-violet ring: your partner (filled heart), a mutual crush (empty
+   * heart until you both mark each other partner), your own secret crush, or an ex.
+   */
+  rel?: 'partner' | 'mutual' | 'crush' | 'ex'
   stored?: StoredNode
   x?: number
   y?: number
@@ -100,6 +105,14 @@ export function labelFor(n: MapNode): string {
     return `${n.name} · ${FAMILY_SHORT[n.subtype] ?? 'Family'}`
   }
   return n.name
+}
+
+function relOf(n: MapNode): GNode['rel'] {
+  if (n.kind !== 'person') return undefined
+  if (n.type === 'partner') return 'partner'
+  if (n.crush === 'mutual') return 'mutual'
+  if (n.crush === 'secret') return 'crush'
+  return n.type === 'ex' ? 'ex' : undefined
 }
 
 /** Labels shown at the default zoom. With a small map, everyone gets a label. */
@@ -175,6 +188,7 @@ export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false
       lw: 0,
       newsUnread: unread?.has(s.id) ?? false,
       ...(n.linkStatus === 'suggested' && n.linkedUid ? { suggested: true } : {}),
+      ...(relOf(n) ? { rel: relOf(n) } : {}),
       stored: s,
       ...(place ? { placeId: place.id } : {}),
     }

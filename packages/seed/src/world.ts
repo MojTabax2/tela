@@ -376,7 +376,7 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
       nodes: TEMPLATE_NODES.map((n) => ({ ...n })),
       inRatings: { ...TEMPLATE_IN_RATINGS },
       pendingRequests: PENDING_REQUESTS.map((p) => ({ ...p })),
-      crushOnYou: ['demo-brendan-hinton'],
+      crushOnYou: ['demo-mary-sutherland', 'demo-brendan-hinton'],
     },
     lifeEvents: LIFE_EVENTS.map((e) => ({ ...e })),
   }

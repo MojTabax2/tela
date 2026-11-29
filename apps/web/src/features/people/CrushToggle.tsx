@@ -4,7 +4,7 @@ import type { CrushV1Response } from '@tela/core'
 import { callCrush } from '../../data/callables.ts'
 
 const SAY: Record<CrushV1Response['status'], string> = {
-  mutual: "It's mutual 💘 You both know now.",
+  mutual: "It's mutual 💘 You both know now. Mark each other as partner when it's official.",
   unavailable: "They're in a relationship.",
   secret: "Saved. Nobody will know unless it's mutual.",
   off: '',
