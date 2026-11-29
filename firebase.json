@@ -22,6 +22,7 @@
   ],
   "hosting": {
     "public": "apps/web/dist",
+    "predeploy": ["npm --prefix \"$PROJECT_DIR\" run build --workspace apps/web"],
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
