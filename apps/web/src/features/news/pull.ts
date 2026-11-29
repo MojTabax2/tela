@@ -46,8 +46,10 @@ export async function pullNews(args: {
   nodes: StoredNode[]
   existingIds: ReadonlySet<string>
   onProgress?: (msg: string) => void
+  /** false: only your people's posts and milestones (cheap; runs on every open). */
+  web?: boolean
 }): Promise<{ added: number; major: number }> {
-  const { db, uid, world, nodes, existingIds, onProgress } = args
+  const { db, uid, world, nodes, existingIds, onProgress, web = true } = args
   const today = new Date()
   const candidates: Candidate[] = []
 
@@ -89,7 +91,7 @@ export async function pullNews(args: {
   }
 
   // 2. Web news (grounded).
-  const webNodes = (world === 'demo' ? nodes.filter((n) => n.node.publicEntityId) : nodes.filter((n) => n.node.newsPull || n.node.value >= 8)).slice(0, MAX_WEB_NODES)
+  const webNodes = !web ? [] : (world === 'demo' ? nodes.filter((n) => n.node.publicEntityId) : nodes.filter((n) => n.node.newsPull || n.node.value >= 8)).slice(0, MAX_WEB_NODES)
   for (const stored of webNodes) {
     const n = stored.node
     let name = n.name
@@ -174,6 +176,6 @@ export async function pullNews(args: {
       await notify(db, uid, `news-${id}`, { kind: 'news', title: `${c.stored.node.name}: ${c.headline}`, nodeId: c.stored.id, newsId: id })
     }
   }
-  await setDoc(doc(db, 'users', uid), { lastNewsPullAt: new Date().toISOString() }, { merge: true })
+  if (web) await setDoc(doc(db, 'users', uid), { lastNewsPullAt: new Date().toISOString() }, { merge: true })
   return { added, major }
 }

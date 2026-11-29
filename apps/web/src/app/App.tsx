@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { autoEnableDeviceModel } from '../ai/deviceModel.ts'
-import { startSession, useSession } from '../data/session.ts'
+import { finishEmailLink, isEmailLink, startSession, useSession } from '../data/session.ts'
+import '../lib/pendingConnect.ts'
 import { Splash } from '../components/Splash.tsx'
 import { MapPage } from '../pages/MapPage.tsx'
 import { MePage } from '../pages/MePage.tsx'
@@ -47,6 +48,10 @@ export function App() {
   useEffect(() => {
     startSession()
   }, [])
+  // An emailed sign-in link opened while signed in (as a guest): add the email to this account.
+  useEffect(() => {
+    if (status === 'ready' && isEmailLink()) void finishEmailLink().catch((e) => console.error('[auth] email link', e))
+  }, [status])
   // Private on-device AI gets ready in the background; users never have to think about it.
   useEffect(() => (status === 'ready' ? autoEnableDeviceModel() : undefined), [status])
 

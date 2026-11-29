@@ -112,7 +112,8 @@ export const ConnectionRequest = z.object({
 });
 export type ConnectionRequest = z.infer<typeof ConnectionRequest>;
 
-export const ConnectV1Request = z.object({ nodeId: z.string().min(1).max(128) });
+/** Connect from a matched star (`nodeId`), or reach back to someone whose request you declined (`requestId`). */
+export const ConnectV1Request = z.union([z.object({ nodeId: z.string().min(1).max(128) }), z.object({ requestId: z.string().min(1).max(200) })]);
 export type ConnectV1Request = z.infer<typeof ConnectV1Request>;
 export const ConnectV1Response = z.object({ status: z.enum(["sent", "connected"]) });
 export type ConnectV1Response = z.infer<typeof ConnectV1Response>;
@@ -152,6 +153,60 @@ export const ExpandV1Response = z.object({
 });
 export type ExpandV1Response = z.infer<typeof ExpandV1Response>;
 
+/* ---------- G4+: profiles, find, QR ---------- */
+
+/** One piece of someone's own news, as their connections see it. */
+export const PublicPostV1 = z.object({ text: z.string(), date: z.string(), major: z.boolean(), keep: z.string().optional() });
+export type PublicPostV1 = z.infer<typeof PublicPostV1>;
+
+export const ProfileV1Request = z.object({ uid: z.string().min(1).max(128) });
+export type ProfileV1Request = z.infer<typeof ProfileV1Request>;
+/**
+ * Someone's profile as you may see it: the public card always; their traits and live news only
+ * once you're connected; and the best chain from you to them ("how you're connected").
+ */
+export const ProfileV1Response = z.object({
+  person: PublicPersonV1,
+  relation: z.enum(["connected", "requested", "none"]),
+  traits: z.array(z.object({ text: z.string(), sentiment: z.string().optional(), asOf: z.string().optional() })).default([]),
+  posts: z.array(PublicPostV1).default([]),
+  /** Best route from you (top 1), or null when you're not connected through anyone yet. */
+  route: ReachV1Response.nullable(),
+});
+export type ProfileV1Response = z.infer<typeof ProfileV1Response>;
+
+/** Search-to-add: at least 4 correct facts, no exceptions. Reveals only name and role. */
+export const FindV1Request = z.object({
+  firstName: z.string().trim().min(1).max(60),
+  lastName: z.string().trim().max(60).optional(),
+  email: z.string().trim().max(120).optional(),
+  phone: z.string().trim().max(40).optional(),
+  dob: z.string().trim().max(10).optional(),
+  social: z.object({ platform: z.string().max(30), handle: z.string().max(80) }).optional(),
+});
+export type FindV1Request = z.infer<typeof FindV1Request>;
+export const FindV1Response = z.object({
+  found: z.object({ uid: z.string(), name: z.string(), role: z.string().optional() }).nullable(),
+  /** How many facts you gave (4 needed). */
+  given: z.number().int(),
+});
+export type FindV1Response = z.infer<typeof FindV1Response>;
+
+/** Your private connect code (QR). `rotate` makes a new one and retires the old. */
+export const QrV1Request = z.object({ rotate: z.boolean().optional() });
+export type QrV1Request = z.infer<typeof QrV1Request>;
+export const QrV1Response = z.object({ token: z.string() });
+export type QrV1Response = z.infer<typeof QrV1Response>;
+export const QrConnectV1Request = z.object({ token: z.string().min(16).max(64) });
+export type QrConnectV1Request = z.infer<typeof QrConnectV1Request>;
+/** You're connected; `nodeId` is them on your map (rate how close you are). */
+export const QrConnectV1Response = z.object({ nodeId: z.string(), name: z.string() });
+export type QrConnectV1Response = z.infer<typeof QrConnectV1Response>;
+
+/** Declines lower the requester's closeness cap: 7, then 5, then 3; below 5 only the decliner can reconnect. */
+export const DECLINE = { firstCap: 7, step: 2, blockedBelow: 5, waitDays: 14 } as const;
+export const capAfterDeclines = (n: number) => DECLINE.firstCap - DECLINE.step * Math.max(0, n - 1);
+
 export const CALLABLES = {
   setWorld: "setWorldV1",
   enterDemo: "enterDemoV1",
@@ -159,4 +214,8 @@ export const CALLABLES = {
   connect: "connectV1",
   respond: "respondV1",
   expand: "expandV1",
+  profile: "profileV1",
+  find: "findV1",
+  qr: "qrV1",
+  qrConnect: "qrConnectV1",
 } as const;

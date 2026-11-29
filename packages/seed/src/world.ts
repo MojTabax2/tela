@@ -18,6 +18,7 @@ import { createRng, slug, snap, type Rng } from './random.ts'
 import {
   CAST,
   ENTITIES,
+  FINDABLE,
   PENDING_REQUESTS,
   STORY_EDGES,
   STORY_ENTITY_EDGES,
@@ -360,6 +361,10 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
   for (const g of googlers) {
     adj[g]!.out['e:sergey-brin'] = { r: snap(4 + rng.next() * 2), kind: 'person', type: 'acquaintance', faint: false, g: 10 }
   }
+
+  // The "find me" person gets contact facts (after generation: no effect on the random world).
+  const findable = users[FINDABLE.uid]
+  if (findable) Object.assign(findable, { email: FINDABLE.email, phones: [...FINDABLE.phones], dob: FINDABLE.dob })
 
   return {
     version: 1,

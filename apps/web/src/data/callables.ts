@@ -3,6 +3,14 @@ import {
   CALLABLES,
   ConnectV1Response,
   ExpandV1Response,
+  FindV1Response,
+  ProfileV1Response,
+  QrConnectV1Response,
+  QrV1Response,
+  type FindV1Request,
+  type ProfileV1Request,
+  type QrConnectV1Request,
+  type QrV1Request,
   RespondV1Response,
   type ConnectV1Request,
   type ExpandV1Request,
@@ -49,4 +57,24 @@ export async function callRespond(request: RespondV1Request): Promise<RespondV1R
 export async function callExpand(request: ExpandV1Request): Promise<ExpandV1Response> {
   const fn = httpsCallable<ExpandV1Request, unknown>(functions, CALLABLES.expand, { timeout: 30_000 })
   return ExpandV1Response.parse((await fn(request)).data)
+}
+
+export async function callProfile(request: ProfileV1Request): Promise<ProfileV1Response> {
+  const fn = httpsCallable<ProfileV1Request, unknown>(functions, CALLABLES.profile, { timeout: 30_000 })
+  return ProfileV1Response.parse((await fn(request)).data)
+}
+
+export async function callFind(request: FindV1Request): Promise<FindV1Response> {
+  const fn = httpsCallable<FindV1Request, unknown>(functions, CALLABLES.find, { timeout: 30_000 })
+  return FindV1Response.parse((await fn(request)).data)
+}
+
+export async function callQr(request: QrV1Request = {}): Promise<QrV1Response> {
+  const fn = httpsCallable<QrV1Request, unknown>(functions, CALLABLES.qr)
+  return QrV1Response.parse((await fn(request)).data)
+}
+
+export async function callQrConnect(request: QrConnectV1Request): Promise<QrConnectV1Response> {
+  const fn = httpsCallable<QrConnectV1Request, unknown>(functions, CALLABLES.qrConnect, { timeout: 30_000 })
+  return QrConnectV1Response.parse((await fn(request)).data)
 }

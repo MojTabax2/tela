@@ -117,6 +117,16 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 - [x] **Invite to Tela** for stars not on Tela: email (subject + message), SMS and WhatsApp prefilled; socials copy the message and open their profile or DM page (copy only in the demo world: never a real stranger's page). Resend email later
 - [x] **Your news** on Me (≤ 100 characters, live 14 days): shared with your confirmed connections through `lifeEvents` (`audience`), picked up by their News Pull; people it names join your map ("Just got engaged to Mat" → Mat, partner, with Undo); when it wraps up, **keep it as a trait** (dated) or let it go. **Your traits** on Me, same one-liners as on a star. Traits everywhere are capped at 100 characters (older, longer ones are trimmed on read)
 
+### G4 round 2 (Nov 29, review notes)
+
+- [x] **Inbox → map:** open a request to see the best chain from you to them lit on your sky, their public card, then accept or decline there (`profileV1`)
+- [x] **Declines:** you stay on their map; their closeness for you is capped at 7, then 5, then 3 per declined request. They can ask again after 14 days while the cap is ≥ 5; below that only you can reconnect (Inbox → Declined → Connect). Connecting lifts every cap. Rules keep `cap` server-only
+- [x] **Map:** one click opens a card, double click opens their connections, double click on empty sky or Esc leaves; **search your map** lights your path to them (you → place → them) and opens their card
+- [x] **Feed timeline:** birthdays, then all news newest first (big news flagged), each with its dated-trait suggestion. Your connections' **own traits and news** show on their star (News and Traits tabs) with one-click **Add** to your side; your own traits are labelled "your connections see these". News Pull also runs a light pass (posts and milestones only) on every open
+- [x] **Find on Tela** (search-to-add): ≥ 4 correct facts, reveals name and role only; adding sends the request. Demo: Steve Sutskever (steve@juniperatlas.example, +1 510 555 0142, born 06/21/1987)
+- [x] **Your Tela code (QR)** on Me: scanning connects you at once on both maps; share or copy the link; New code retires the old one (`qr/` server-only)
+- [x] **Email sign-in links** (passwordless, enabled on tela-be8bc): guests add an email on Me and keep their account; "Email me a sign-in link" on the sign-in page
+
 ## G5 — Extras (3h)
 
 - [ ] **LinkedIn CSV import** → LinkedIn anchor with count (opens LinkedIn), hidden 0.5 nodes, merge with existing

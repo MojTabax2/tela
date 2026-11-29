@@ -19,6 +19,10 @@ export interface GraphViewProps {
   /** Keep these stars bright and dim the rest (expanding someone's connections). */
   focusIds?: string[] | undefined
   onSelect: (id: string | null) => void
+  /** Double click on a star. */
+  onOpen?: (id: string) => void
+  /** Double click on empty sky. */
+  onSkyDoubleClick?: () => void
   /** Change it to re-frame the sky (the "Fit" button). */
   fitKey?: number
   small?: boolean
@@ -42,6 +46,8 @@ export function GraphView({
   fitIds,
   focusIds,
   onSelect,
+  onOpen,
+  onSkyDoubleClick,
   fitKey = 0,
   small = false,
   tooltip,
@@ -54,6 +60,7 @@ export function GraphView({
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [hover, setHover] = useState<GNode | null>(null)
   const [hoverLink, setHoverLink] = useState<GLink | null>(null)
+  const lastClick = useRef<{ id: string | null; t: number } | null>(null)
 
   // Mutable paint state, read by the painters every frame (no React re-render needed).
   // Only effects and canvas/event callbacks touch these refs.
@@ -161,8 +168,21 @@ export function GraphView({
             setHover(n ?? null)
             if (wrapRef.current) wrapRef.current.style.cursor = n ? 'pointer' : 'default'
           }}
-          onNodeClick={(n) => onSelect(n.id)}
-          onBackgroundClick={() => onSelect(null)}
+          onNodeClick={(n) => {
+            // The canvas has no dblclick: two clicks on the same star within 320 ms count as one.
+            const now = Date.now()
+            const last = lastClick.current
+            lastClick.current = { id: n.id, t: now }
+            if (last?.id === n.id && now - last.t < 320) onOpen?.(n.id)
+            else onSelect(n.id)
+          }}
+          onBackgroundClick={() => {
+            const now = Date.now()
+            const last = lastClick.current
+            lastClick.current = { id: null, t: now }
+            if (last && last.id === null && now - last.t < 320) onSkyDoubleClick?.()
+            else onSelect(null)
+          }}
         />
       )}
       <div

@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { StoredNews } from '../../data/repos/news.ts'
 import { Birthdays } from '../news/Events.tsx'
 import { LinkActions } from './LinkActions.tsx'
+import { useProfile } from '../../data/profiles.ts'
+import { PersonProfile } from '../people/PersonProfile.tsx'
 import { NewsCard } from '../news/NewsCard.tsx'
 import { Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
@@ -46,6 +48,9 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
   }, [tab, unreadKey, onReadNews])
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Someone you're connected with: their own traits and news, to add to your side.
+  const linkedNode = node.stored?.node
+  const { profile: theirs } = useProfile(linkedNode?.linkStatus === 'confirmed' ? linkedNode.linkedUid : undefined)
   const s = node.stored
   if (!s) return null
   const n = s.node
@@ -117,6 +122,7 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
 
       {tab === 'news' ? (
         <div>
+          {theirs && <PersonProfile profile={theirs} stored={s} compact only="posts" />}
           {news.length === 0 ? (
             <p className="text-[12.5px] text-ink-3">
               No news yet. {n.newsPull || n.value >= 8 ? 'Tela is watching for it.' : 'Turn on News Pull (Edit) and Tela will watch for it.'}
@@ -205,6 +211,11 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
             </div>
           ))}
           <p className="mt-2 text-[12px] text-ink-3">Traits are private to you and never leave your account unredacted.</p>
+          {theirs && theirs.traits.length > 0 && (
+            <div className="mt-3">
+              <PersonProfile profile={theirs} stored={s} compact only="traits" />
+            </div>
+          )}
         </div>
       )}
 

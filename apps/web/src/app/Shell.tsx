@@ -1,8 +1,11 @@
-import { NavLink, Outlet } from 'react-router'
+import { useEffect } from 'react'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 import { LogOut } from 'lucide-react'
 import { useMyData, useNewsPullOnOpen } from '../data/myData.ts'
 import { signOut, useSession } from '../data/session.ts'
 import { TelaMark } from '../components/TelaMark.tsx'
+import { callQrConnect } from '../data/callables.ts'
+import { takePendingConnect } from '../lib/pendingConnect.ts'
 
 const NAV = [
   { to: '/', label: 'Map', end: true },
@@ -18,6 +21,7 @@ export function Shell() {
   const unread = useMyData((s) => s.news.filter((n) => !n.item.read).length)
   const unreadInbox = useMyData((s) => s.requests.length)
   useNewsPullOnOpen()
+  usePendingConnect()
 
   return (
     <div className="flex h-dvh flex-col bg-night">
@@ -54,4 +58,19 @@ export function Shell() {
       </main>
     </div>
   )
+}
+
+/** A scanned Tela code connects you once you're signed in with a profile, then opens them on your map. */
+function usePendingConnect(): void {
+  const onboarded = useMyData((s) => s.profile?.onboarded === true)
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!onboarded) return
+    const token = takePendingConnect()
+    if (!token) return
+    callQrConnect({ token }).then(
+      (r) => navigate('/', { state: { connected: r } }),
+      (e: unknown) => navigate('/', { state: { connectError: e instanceof Error ? e.message.replace(/^.*?: /, '') : 'Could not connect.' } }),
+    )
+  }, [onboarded, navigate])
 }

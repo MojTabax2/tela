@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { ChevronRight, Crosshair, Hexagon, Lock, UserPlus, X } from 'lucide-react'
+import { ChevronRight, Crosshair, Hexagon, Lock, Search, UserPlus, X } from 'lucide-react'
 import { isPostLive, profileCompleteness, reachUnlock, warmUpCandidates, type ChecklistItem, type UnlockState } from '@tela/core'
 import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
 import { markNewsRead, setSuggestion, type StoredNews } from '../data/repos/news.ts'
 import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
 import { callConnect, callExpand } from '../data/callables.ts'
+import { useProfile } from '../data/profiles.ts'
 import { useDb, useSession } from '../data/session.ts'
 import { ActivityPanel } from '../components/ActivityPanel.tsx'
 import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { relationLabel } from '../features/map/labels.ts'
 import { NodeCard, YouCard } from '../features/map/NodeCard.tsx'
 import { NodeForm, type NodePrefill } from '../features/map/NodeForm.tsx'
+import { MapSearch } from '../features/map/MapSearch.tsx'
 import { OtherCard } from '../features/map/OtherCard.tsx'
+import { FindPanel } from '../features/people/FindPanel.tsx'
+import { RequestPanel } from '../features/people/RequestPanel.tsx'
 import { KeepCard } from '../features/me/YourNews.tsx'
 import { acceptSuggestion } from '../features/news/accept.ts'
-import { BigNewsList, Birthdays } from '../features/news/Events.tsx'
+import { BigNewsList } from '../features/news/Events.tsx'
 import { bigNews } from '../features/news/select.ts'
+import { Timeline } from '../features/news/Timeline.tsx'
 import { GraphView } from '../map/GraphView.tsx'
-import { buildGraph, mapAverages, sectorStats, withExpansions, type Expansion, type GNode } from '../map/layout.ts'
+import { buildGraph, mapAverages, sectorStats, withExpansions, withRoutes, type Expansion, type GNode } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
 import { GRAVITY_GRADIENT, SECTOR_STYLE, VALUE_GRADIENT } from '../map/theme.ts'
 
@@ -61,7 +66,12 @@ function Legend({ mode }: { mode: ColorMode }) {
   )
 }
 
-type Panel = { mode: 'feed' } | { mode: 'node'; id: string } | { mode: 'edit'; kind: 'person' | 'place'; id?: string; prefill?: NodePrefill }
+type Panel =
+  | { mode: 'feed' }
+  | { mode: 'node'; id: string }
+  | { mode: 'edit'; kind: 'person' | 'place'; id?: string; prefill?: NodePrefill }
+  | { mode: 'request'; id: string }
+  | { mode: 'find' }
 
 /** My Map: the constellation, HUD overlays and the side panel (feed, node card, add/edit). */
 export function MapPage() {
@@ -95,15 +105,36 @@ export function MapPage() {
   // An accepted Inbox request arrives here to be added to your map (router state, not the URL).
   const location = useLocation()
   const navigate = useNavigate()
-  const addPerson = (location.state as { addPerson?: NodePrefill } | null)?.addPerson
+  const routed = location.state as { addPerson?: NodePrefill; request?: string; connected?: { nodeId: string; name: string }; connectError?: string } | null
+  const addPerson = routed?.addPerson
   const [panel, setPanel] = useState<Panel>(() => {
     if (addPerson) return { mode: 'edit', kind: 'person', prefill: addPerson }
+    if (routed?.request) return { mode: 'request', id: routed.request }
+    if (routed?.connected) return { mode: 'node', id: routed.connected.nodeId }
     const id = params.get('node')
     return id ? { mode: 'node', id } : { mode: 'feed' }
   })
   useEffect(() => {
-    if (addPerson) void navigate(location.pathname, { replace: true, state: null })
-  }, [addPerson, navigate, location.pathname])
+    if (routed) void navigate(location.pathname, { replace: true, state: null })
+  }, [routed, navigate, location.pathname])
+
+  // After scanning someone's code (Shell): a one-line note on top of the panel.
+  const [notice] = useState<string | null>(() =>
+    routed?.connected ? `You're connected with ${routed.connected.name}. Use Edit to set how close you are.` : (routed?.connectError ?? null),
+  )
+
+  // Opening a request: their profile and the best chain from you to them, lit on your sky.
+  const requests = useMyData((s) => s.requests)
+  const openRequest = panel.mode === 'request' ? requests.find((r) => r.id === panel.id) : undefined
+  const { profile: requester, loadedAt: requesterLoadedAt } = useProfile(openRequest?.req.from)
+  const requestRoute = panel.mode === 'request' ? (requester?.route ?? null) : null
+  const routed2 = useMemo(() => withRoutes(graph, requestRoute), [graph, requestRoute])
+  // The route lights up hop by hop from when it arrives.
+  const routeStart = requesterLoadedAt
+  const reachPaint = requestRoute && routed2.chains.length ? { route: 0, start: routeStart, chains: routed2.chains } : null
+
+  // Search: your path to them (you, the place they're attached through, them) stays bright.
+  const [pathIds, setPathIds] = useState<string[] | null>(null)
 
   // Expanding people: You > Linus > Grace. Each step adds that person's connections around their star.
   const [expansions, setExpansions] = useState<Expansion[]>([])
@@ -121,6 +152,20 @@ export function MapPage() {
       return [...prev.slice(0, level), { parentId, uid, data }]
     })
   }
+  // Esc or a double click on empty sky: out of deep connections (and a lit path or request preview).
+  const leaveDeep = useCallback(() => {
+    setExpansions([])
+    setPathIds(null)
+    setPanel((p) => (p.mode === 'request' ? { mode: 'feed' } : p))
+  }, [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) leaveDeep()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [leaveDeep])
+
   const otherOf = (id: string) => {
     for (let i = expansions.length - 1; i >= 0; i--) {
       const ex = expansions[i]!
@@ -149,7 +194,27 @@ export function MapPage() {
   const selectedId = panel.mode === 'node' ? panel.id : panel.mode === 'edit' ? (panel.id ?? null) : null
   const selected = selectedId ? expanded.graph.nodes.find((n) => n.id === selectedId) : undefined
   const other = selectedId?.startsWith('x:') ? otherOf(selectedId) : null
-  const openNode = (id: string | null) => setPanel(id ? { mode: 'node', id } : { mode: 'feed' })
+  const openNode = (id: string | null) => {
+    setPathIds(null)
+    setPanel(id ? { mode: 'node', id } : { mode: 'feed' })
+  }
+  // Double click: open their connections (people on Tela, up to 3 links from you).
+  const openDeep = (id: string) => {
+    setPanel({ mode: 'node', id })
+    if (id.startsWith('x:')) {
+      const o = otherOf(id)
+      if (o && o.depth < 3) void expand(id, o.person.uid).catch(() => undefined)
+      return
+    }
+    const n = expanded.graph.nodes.find((x) => x.id === id)?.stored?.node
+    if (n?.linkStatus === 'confirmed' && n.linkedUid) void expand(id, n.linkedUid).catch(() => undefined)
+  }
+  const pickFromSearch = (id: string) => {
+    const s = nodes.find((x) => x.id === id)
+    setExpansions([])
+    setPanel({ mode: 'node', id })
+    setPathIds(['you', ...(s?.node.kind === 'person' && s.node.placeId ? [s.node.placeId] : []), id])
+  }
 
   const empty = nodesReady && nodes.length === 0
 
@@ -157,15 +222,18 @@ export function MapPage() {
     <div className="grid h-full grid-cols-[1fr_384px] max-lg:grid-cols-1 max-lg:grid-rows-[minmax(420px,1fr)_auto]">
       <section className="sky-bg relative min-h-0 overflow-hidden" aria-label="Your map">
         <GraphView
-          graph={expanded.graph}
-          fitIds={expansions.length ? expanded.fit : undefined}
-          focusIds={focusIds}
+          graph={reachPaint ? routed2.graph : expanded.graph}
+          reach={reachPaint}
+          fitIds={reachPaint ? routed2.chains[0] : expansions.length ? expanded.fit : (pathIds ?? undefined)}
+          focusIds={reachPaint ? undefined : (focusIds ?? pathIds ?? undefined)}
           colorMode={colorMode}
           minValue={minValue}
           selectedId={selectedId}
           sectorCounts={sectorCounts}
           profileScore={profileC.score}
           onSelect={openNode}
+          onOpen={openDeep}
+          onSkyDoubleClick={leaveDeep}
           fitKey={fitKey}
           tooltip={(n) => <Tip n={n} />}
         />
@@ -195,8 +263,15 @@ export function MapPage() {
           </div>
         </div>
 
+        <div className="absolute top-[116px] left-5 z-[6] flex items-center gap-1.5">
+          <MapSearch nodes={nodes} onPick={pickFromSearch} />
+          <button className="btn h-[30px] py-0" onClick={() => setPanel({ mode: 'find' })} title="Find someone on Tela (4 facts)">
+            <Search size={13} /> Find on Tela
+          </button>
+        </div>
+
         {expansions.length > 0 && (
-          <div className="absolute top-[118px] left-5 z-[5] flex items-center gap-1 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
+          <div className="absolute top-[154px] left-5 z-[5] flex items-center gap-1 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
             <span className="text-gold">You</span>
             {expansions.map((e, i) => (
               <span key={e.uid} className="flex items-center gap-1">
@@ -268,12 +343,13 @@ export function MapPage() {
                 className={`flex-1 py-3 font-mono text-[11px] font-semibold tracking-[0.14em] ${active ? 'text-ink shadow-[inset_0_-2px_0_var(--color-gold)]' : 'text-ink-3'}`}
                 onClick={() => (t === 'feed' ? setPanel({ mode: 'feed' }) : selectedId ? openNode(selectedId) : openNode('you'))}
               >
-                {t === 'feed' ? 'FEED' : panel.mode === 'edit' ? (panel.id ? 'EDIT' : 'ADD') : 'NODE'}
+                {t === 'feed' ? 'FEED' : panel.mode === 'edit' ? (panel.id ? 'EDIT' : 'ADD') : panel.mode === 'request' ? 'REQUEST' : panel.mode === 'find' ? 'FIND' : 'NODE'}
               </button>
             )
           })}
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-4">
+          {notice && <p className="mb-3 rounded-lg border border-device/40 bg-device/[0.06] px-3 py-2 text-[12.5px] text-ink-2">{notice}</p>}
           {panel.mode === 'feed' && (
             <div className="space-y-5">
               {warm.length > 0 && (
@@ -308,18 +384,13 @@ export function MapPage() {
                 .map((p) => (
                   <KeepCard key={p.id} post={p} />
                 ))}
-              <section>
-                <h2 className="hud-label mb-2">Events</h2>
-                <div className="space-y-2">
-                  <BigNewsList items={big} onOpen={openNode} />
-                  <Birthdays nodes={nodes} onOpen={openNode} />
-                </div>
-                {big.length === 0 && (
-                  <p className="text-[12.5px] text-ink-3">
-                    Nothing big right now. News about your people waits on their stars; only very big news and birthdays show up here.
-                  </p>
-                )}
-              </section>
+              {big.some((n) => !n.item.read) && (
+                <section>
+                  <h2 className="hud-label mb-2">Big news</h2>
+                  <BigNewsList items={big.filter((n) => !n.item.read)} onOpen={openNode} />
+                </section>
+              )}
+              <Timeline onOpen={openNode} />
               {insights && (
                 <>
                   <DeviceModelCard compact />
@@ -374,6 +445,18 @@ export function MapPage() {
             />
           )}
           {panel.mode === 'node' && panel.id !== 'you' && !selected && !other && <p className="text-[12.5px] text-ink-3">This star is gone.</p>}
+          {panel.mode === 'request' &&
+            (openRequest ? (
+              <RequestPanel
+                key={openRequest.id}
+                item={openRequest}
+                onAdd={(prefill) => setPanel({ mode: 'edit', kind: 'person', prefill })}
+                onDone={() => setPanel({ mode: 'feed' })}
+              />
+            ) : (
+              <p className="text-[12.5px] text-ink-3">That request has been answered.</p>
+            ))}
+          {panel.mode === 'find' && <FindPanel onAdd={(prefill) => setPanel({ mode: 'edit', kind: 'person', prefill })} onCancel={() => setPanel({ mode: 'feed' })} />}
           {panel.mode === 'edit' && (
             <NodeForm
               key={`${panel.kind}:${panel.id ?? 'new'}`}
@@ -381,7 +464,11 @@ export function MapPage() {
               prefill={panel.prefill}
               existing={panel.id ? nodes.find((n) => n.id === panel.id) : undefined}
               places={places.filter((p) => p.id !== panel.id)}
-              onSaved={(id) => setPanel({ mode: 'node', id })}
+              onSaved={(id) => {
+                // Found on Tela: send the connection request now that they're on your map.
+                if (panel.prefill?.connect) void callConnect({ nodeId: id }).catch((e) => console.error('[connect]', e))
+                setPanel({ mode: 'node', id })
+              }}
               onCancel={() => setPanel(panel.id ? { mode: 'node', id: panel.id } : { mode: 'feed' })}
             />
           )}

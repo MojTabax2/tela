@@ -13,6 +13,10 @@ export interface SynthUser {
   work: { company: string; title: string }
   synthetic: true
   onboarded: true
+  /** Only the "find me" person: contact facts so Find on Tela can match them (fictional addresses). */
+  email?: string
+  phones?: string[]
+  dob?: string
 }
 
 /** One routing entry, keyed exactly like functions/src/lib/adj.ts (`u:<uid>`, `e:<entityId>`). */

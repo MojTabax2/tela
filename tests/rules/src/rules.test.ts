@@ -195,6 +195,19 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
       await assertSucceeds(setDoc(ref, { kind: "place", name: "Acme", type: "work", value: 7 }));
     });
 
+    it("keeps the closeness cap server-only", async () => {
+      const ref = doc(as("alice"), "users/alice/nodes/capped");
+      // Clients can't set a cap, or lift or raise one Functions set.
+      await assertFails(setDoc(ref, person("Dean", { cap: 9 })));
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), "users/alice/nodes/capped"), person("Dean", { value: 7, cap: 7 }));
+      });
+      await assertFails(setDoc(ref, person("Dean", { value: 8, cap: 7 })));
+      await assertFails(setDoc(ref, person("Dean", { value: 6 })));
+      await assertFails(setDoc(ref, person("Dean", { value: 6, cap: 10 })));
+      await assertSucceeds(setDoc(ref, person("Dean", { value: 6, cap: 7 })));
+    });
+
     it("can be deleted by an onboarded owner", async () => {
       await assertSucceeds(deleteDoc(doc(as("alice"), "users/alice/nodes/n1")));
       await assertFails(deleteDoc(doc(as("bob"), "users/alice/nodes/n1")));
@@ -243,6 +256,6 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
   it("keeps server-only collections closed", async () => {
     await assertFails(getDoc(doc(as("alice"), "adj/alice")));
     await assertFails(setDoc(doc(as("alice"), "adj/alice"), { out: {} }));
-    for (const path of ["idx/h1", "shadowIdx/h1", "_server/pepper"]) await assertFails(getDoc(doc(as("alice"), path)));
+    for (const path of ["idx/h1", "shadowIdx/h1", "_server/pepper", "qr/t1"]) await assertFails(getDoc(doc(as("alice"), path)));
   });
 });

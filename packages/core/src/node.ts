@@ -22,7 +22,7 @@ export type Contact = z.infer<typeof Contact>;
 
 /** Where a node came from. "profile": mirrored from your own profile (your workplace). */
 /** "news": added because your own news mentioned them ("Just got engaged to Mat"). */
-export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed", "profile", "news"] as const;
+export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed", "profile", "news", "qr"] as const;
 
 const NodeBase = z.object({
   name: z.string().trim().min(1).max(120),
@@ -42,6 +42,11 @@ const NodeBase = z.object({
   newsPull: z.boolean().default(false),
   linkedUid: z.string().optional(),
   linkStatus: z.enum(LINK_STATUSES).default("none"),
+  /**
+   * Set by Functions after they declined your request: your closeness for them can't go above it
+   * until you're connected (docs/03 §4). Rules keep it server-only.
+   */
+  cap: z.number().min(VALUE_MIN).max(VALUE_MAX).optional(),
   publicEntityId: z.string().optional(),
   hidden: z.boolean().default(false),
   source: z.enum(NODE_SOURCES).default("manual"),

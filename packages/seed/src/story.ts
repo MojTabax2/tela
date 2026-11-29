@@ -263,6 +263,12 @@ export const TEMPLATE_IN_RATINGS: Readonly<Record<string, number>> = {
   'demo-shafi-conway': 2,
 }
 
+/**
+ * Someone on Tela who isn't on your map, findable with Find on Tela (4 facts: name, email, phone,
+ * birthday). Picked 4 links from Sergey Brin, so adding them can't shorten the Reach story.
+ */
+export const FINDABLE = { uid: 'demo-steve-sutskever', email: 'steve@juniperatlas.example', phones: ['+15105550142'], dob: '1987-06-21' } as const
+
 /** Tela users who already have "you" on their map (the Inbox on entry), and how they describe you. */
 export const PENDING_REQUESTS = [
   { uid: 'demo-jean-postel', type: 'coworker' },

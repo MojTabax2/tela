@@ -1,11 +1,25 @@
-import { useState } from 'react'
-import { continueAsGuest, signInWithGoogle } from '../data/session.ts'
+import { useEffect, useState } from 'react'
+import { Mail } from 'lucide-react'
+import { checkEmail } from '@tela/core'
+import { continueAsGuest, finishEmailLink, isEmailLink, sendEmailLink, signInWithGoogle } from '../data/session.ts'
 import { StarField } from '../components/StarField.tsx'
 import { TelaMark } from '../components/TelaMark.tsx'
 
 export function SignInPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [emailMode, setEmailMode] = useState(false)
+  const [email, setEmail] = useState('')
+  const [sent, setSent] = useState<string | null>(null)
+  // Opened an emailed sign-in link: finish it (asks for the address if it was sent from another device).
+  const [needEmail, setNeedEmail] = useState(false)
+  useEffect(() => {
+    if (!isEmailLink()) return
+    finishEmailLink().then(
+      (r) => r === 'needEmail' && setNeedEmail(true),
+      (e: unknown) => setError(e instanceof Error ? e.message.replace(/^Firebase: /, '') : 'That link has expired. Send a new one.'),
+    )
+  }, [])
 
   const run = (fn: () => Promise<void>) => async () => {
     setBusy(true)
@@ -29,6 +43,35 @@ export function SignInPage() {
           <button disabled={busy} onClick={run(signInWithGoogle)} className="btn btn-primary py-2.5 text-[14px]">
             Continue with Google
           </button>
+          {!emailMode && !needEmail ? (
+            <button disabled={busy} onClick={() => setEmailMode(true)} className="btn py-2.5 text-[14px]">
+              <Mail size={14} /> Email me a sign-in link
+            </button>
+          ) : sent ? (
+            <p className="rounded-lg border border-line px-3 py-2 text-[12.5px] text-ink-2">Check {sent} and open the link on this device.</p>
+          ) : (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const c = checkEmail(email)
+                if (!c.ok) return setError(c.error)
+                void run(async () => {
+                  if (needEmail) await finishEmailLink(c.value)
+                  else {
+                    await sendEmailLink(c.value)
+                    setSent(c.value)
+                    setBusy(false)
+                  }
+                })()
+              }}
+            >
+              <input className="input" type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder={needEmail ? 'Confirm your email' : 'you@example.com'} />
+              <button className="btn btn-primary flex-none" disabled={busy}>
+                {needEmail ? 'Sign in' : 'Send'}
+              </button>
+            </form>
+          )}
           <button disabled={busy} onClick={run(continueAsGuest)} className="btn btn-ghost py-2.5 text-[14px]">
             Continue as guest
           </button>

@@ -183,6 +183,8 @@ export async function runTask<T>(task: Task<T>, input: TaskInput): Promise<Resul
 3. Connect → `connectionRequests` (pending) + `edges` (faint) → B's inbox shows "A added you as *Friend*". B never sees A's traits, description or value.
 4. B accepts → edge confirmed. B is prompted to add A with their own value. News Pull and Reach now use the link.
 
+**Declines (product rule):** declining is quiet and you stay on the requester's map, but their closeness for you is capped (7, then 5, then 3 with each declined request; `cap` on their node, written only by Functions). They may ask again after 14 days while the cap is ≥ 5; below that only you can reconnect. Any connection lifts the caps. **Your Tela code** (`qr/{token}`, server-only) connects two people at once when scanned. **Find on Tela** needs ≥ 4 correct facts and reveals only name and role.
+
 **Sign-up backfill:** `completeOnboarding` computes HMACs for **all** of the new user's facts (findable or not: they only ever reveal requests to the new user themselves), queries `shadowIdx`, and every node with ≥ 4 matching facts becomes a pending request in the new user's inbox ("6 people already have you on their map"). Nothing is revealed to the map owners until the new user accepts.
 
 ## 5. Map

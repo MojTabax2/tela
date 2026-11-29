@@ -1,6 +1,11 @@
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
+  isSignInWithEmailLink,
+  linkWithCredential,
   onAuthStateChanged,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
   signInAnonymously,
   signInWithPopup,
   signOut as firebaseSignOut,
@@ -106,6 +111,41 @@ export async function signInWithGoogle(): Promise<void> {
 
 export async function continueAsGuest(): Promise<void> {
   await signInAnonymously(auth)
+}
+
+/* ---------- Email sign-in links (passwordless) ---------- */
+
+const EMAIL_KEY = 'tela.emailForSignIn'
+
+/** Emails a one-tap sign-in link. Opening it signs you in, or adds the email to the guest account you're in. */
+export async function sendEmailLink(email: string): Promise<void> {
+  await sendSignInLinkToEmail(auth, email, { url: `${window.location.origin}/`, handleCodeInApp: true })
+  window.localStorage.setItem(EMAIL_KEY, email)
+}
+
+export const isEmailLink = () => isSignInWithEmailLink(auth, window.location.href)
+
+/**
+ * Finishes an emailed sign-in link on this page. A guest keeps their account (same uid, same
+ * map) and can now sign back in with that email; otherwise it's a normal sign-in. Returns
+ * "needEmail" when the link was opened on another device (we ask for the address again).
+ */
+export async function finishEmailLink(emailOverride?: string): Promise<'none' | 'needEmail' | 'done'> {
+  if (!isEmailLink()) return 'none'
+  const email = emailOverride ?? window.localStorage.getItem(EMAIL_KEY)
+  if (!email) return 'needEmail'
+  await auth.authStateReady()
+  const href = window.location.href
+  const current = auth.currentUser
+  if (current?.isAnonymous) {
+    await linkWithCredential(current, EmailAuthProvider.credentialWithLink(email, href))
+    await current.getIdToken(true)
+  } else if (!current || current.email?.toLowerCase() !== email.toLowerCase()) {
+    await signInWithEmailLink(auth, email, href)
+  }
+  window.localStorage.removeItem(EMAIL_KEY)
+  window.history.replaceState(null, '', '/')
+  return 'done'
 }
 
 export async function signOut(): Promise<void> {

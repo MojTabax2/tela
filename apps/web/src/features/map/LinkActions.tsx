@@ -50,6 +50,7 @@ export function LinkActions({
         <p className="text-[12.5px]">
           <b className="text-ink">{first} is on Tela.</b> <span className="text-ink-2">Connect your profiles so Reach and news can use the link.</span>
         </p>
+        {n.cap != null && <p className="mt-1 text-[12px] text-coral">Not connected yet: your closeness for {first} is capped at {n.cap} until you are.</p>}
         <button className="btn btn-primary btn-sm mt-2" disabled={busy} onClick={() => void run(async () => setNote(await onConnect()))}>
           <UserCheck size={13} /> {busy ? 'Connecting…' : 'Connect'}
         </button>

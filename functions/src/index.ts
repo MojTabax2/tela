@@ -25,3 +25,6 @@ export { connectV1 } from "./api/connect.ts";
 export { respondV1 } from "./api/respond.ts";
 export { expandV1 } from "./api/expand.ts";
 export { profileOnWriteDemo, profileOnWriteReal } from "./triggers/profile.ts";
+export { profileV1 } from "./api/profile.ts";
+export { findV1 } from "./api/find.ts";
+export { qrConnectV1, qrV1 } from "./api/qr.ts";

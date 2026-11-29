@@ -1,28 +1,20 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Check, X } from 'lucide-react'
-import { CONNECTION_LABELS, CONNECTION_TYPES, type ConnectionType } from '@tela/core'
-import { callRespond } from '../data/callables.ts'
+import { Map as MapIcon, UserCheck } from 'lucide-react'
+import { callConnect } from '../data/callables.ts'
 import { useMyData } from '../data/myData.ts'
 import type { StoredRequest } from '../data/repos/requests.ts'
-import type { NodePrefill } from '../features/map/NodeForm.tsx'
-
-const asType = (t: string): ConnectionType => ((CONNECTION_TYPES as readonly string[]).includes(t) ? (t as ConnectionType) : 'friend')
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()
+import { RequestActions, RequestHeader } from '../features/people/RequestPanel.tsx'
 
 /**
- * The Inbox: people on Tela who have you on their map and want to connect. Accepting links
- * your profiles (their star for you lights up as "on Tela") and offers to add them to your
- * map with your own closeness. Declining is silent.
+ * The Inbox: people on Tela who have you on their map and want to connect. Open one to see how
+ * you're connected on your map and more of their profile, then accept or decline. Declining is
+ * quiet: you stay on their map with a capped closeness, and you can still reach back later.
  */
 export function InboxPage() {
   const requests = useMyData((s) => s.requests)
+  const declined = useMyData((s) => s.declined)
+  const sent = useMyData((s) => s.sent)
   const navigate = useNavigate()
 
   return (
@@ -39,59 +31,66 @@ export function InboxPage() {
       </p>
       <ul className="mt-5 space-y-2.5">
         {requests.map((r) => (
-          <RequestCard key={r.id} item={r} onAdd={(prefill) => navigate('/', { state: { addPerson: prefill } })} />
+          <li key={r.id} className="rounded-xl border border-line p-3.5 hover:border-gold/50">
+            <button className="w-full text-left" onClick={() => navigate('/', { state: { request: r.id } })}>
+              <RequestHeader item={r} />
+              {r.req.fromFact && <p className="mt-1 pl-14 text-[12.5px] text-ink-2">“{r.req.fromFact}”</p>}
+            </button>
+            <div className="mt-3 flex items-center justify-between gap-2 pl-14">
+              <RequestActions item={r} onAdd={(prefill) => navigate('/', { state: { addPerson: prefill } })} />
+              <button className="btn btn-ghost btn-sm" onClick={() => navigate('/', { state: { request: r.id } })}>
+                <MapIcon size={13} /> How you're connected
+              </button>
+            </div>
+          </li>
         ))}
       </ul>
+
+      {declined.length > 0 && (
+        <section className="mt-8">
+          <h2 className="hud-label mb-2">Declined</h2>
+          <p className="mb-2 text-[12px] text-ink-3">You're still on their map, with their closeness for you capped. You can reconnect any time.</p>
+          <ul className="space-y-2">
+            {declined.map((r) => (
+              <Declined key={r.id} item={r} waiting={sent.some((s) => s.req.to === r.req.from)} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
 
-function RequestCard({ item, onAdd }: { item: StoredRequest; onAdd: (prefill: NodePrefill) => void }) {
-  const r = item.req
-  const [busy, setBusy] = useState<'accept' | 'decline' | null>(null)
+function Declined({ item, waiting }: { item: StoredRequest; waiting: boolean }) {
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const relation = CONNECTION_LABELS[asType(r.connectionType)].toLowerCase()
-
-  const respond = async (accept: boolean) => {
-    setBusy(accept ? 'accept' : 'decline')
-    setError(null)
-    try {
-      const res = await callRespond({ requestId: item.id, accept })
-      if (accept && res.person) {
-        onAdd({ firstName: res.person.firstName, lastName: res.person.lastName, role: res.person.role, type: asType(res.person.connectionType), linkedUid: res.person.uid })
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.')
-      setBusy(null)
-    }
-  }
-
   return (
-    <li className="rounded-xl border border-line p-3.5">
-      <div className="flex gap-3">
-        <span className="grid h-10 w-10 flex-none place-items-center rounded-full border border-gold/60 font-mono text-[12px] font-bold text-gold">{initials(r.fromName)}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold">
-            {r.fromName} <span className="member ml-1">ON TELA</span>
-          </p>
-          <p className="text-[12.5px] text-ink-2">
-            Has you on their map as {/^[aeiou]/.test(relation) ? 'an' : 'a'} <b className="text-ink">{relation}</b>
-          </p>
-          <p className="mt-1 text-[12px] text-ink-3">
-            {[r.fromRole, r.fromCity].filter(Boolean).join(' · ')}
-          </p>
-          {r.fromFact && <p className="mt-1 text-[12.5px] text-ink-2">“{r.fromFact}”</p>}
-        </div>
-      </div>
-      <div className="mt-3 flex gap-2">
-        <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => void respond(true)}>
-          <Check size={13} /> {busy === 'accept' ? 'Connecting…' : 'Accept'}
+    <li className="flex items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-2.5 text-[13px]">
+      <span>
+        <b>{item.req.fromName}</b> <span className="text-ink-3">{item.req.fromRole}</span>
+        {error && <span className="block text-[12px] text-coral">{error}</span>}
+      </span>
+      {waiting ? (
+        <span className="font-mono text-[11px] text-ink-3">request sent</span>
+      ) : (
+        <button
+          className="btn btn-sm flex-none"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            setError(null)
+            try {
+              await callConnect({ requestId: item.id })
+            } catch (e) {
+              setError(e instanceof Error ? e.message.replace(/^.*?: /, '') : 'Something went wrong.')
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <UserCheck size={12} /> {busy ? 'Sending…' : 'Connect'}
         </button>
-        <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => void respond(false)}>
-          <X size={13} /> {busy === 'decline' ? 'Declining…' : 'Decline'}
-        </button>
-      </div>
-      {error && <p className="mt-2 text-[12px] text-coral">{error}</p>}
+      )}
     </li>
   )
 }

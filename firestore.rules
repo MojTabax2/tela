@@ -52,6 +52,7 @@ service cloud.firestore {
         && d.get('name', null) is string && d.name.size() >= 1 && d.name.size() <= 120
         && d.get('value', null) is number && d.value >= 0.5 && d.value <= 10
         && (!('gravity' in d) || (d.gravity is number && d.gravity >= 0.5 && d.gravity <= 10))
+        && (!('cap' in d) || d.value <= d.cap)
         && (!('traits' in d) || (d.traits is list && d.traits.size() <= 50));
     }
 
@@ -65,7 +66,10 @@ service cloud.firestore {
       // Nobody builds a map before the profile gate is passed.
       match /nodes/{nodeId} {
         allow read: if isSelf(uid);
-        allow create, update: if isSelf(uid) && onboarded(uid) && validNode();
+        // `cap` (after they declined your request) is written only by Functions.
+        allow create: if isSelf(uid) && onboarded(uid) && validNode() && !('cap' in request.resource.data);
+        allow update: if isSelf(uid) && onboarded(uid) && validNode()
+          && request.resource.data.get('cap', null) == resource.data.get('cap', null);
         allow delete: if isSelf(uid) && onboarded(uid);
       }
 
@@ -103,6 +107,6 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Everything else (adj, idx, shadowIdx, _server, crushes, fcmTokens, ...) is server-only and denied by default.
+    // Everything else (adj, idx, shadowIdx, qr, _server, crushes, fcmTokens, ...) is server-only and denied by default.
   }
 }

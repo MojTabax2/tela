@@ -35,6 +35,8 @@ import { ActivityPanel } from '../components/ActivityPanel.tsx'
 import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { SocialsEditor } from '../components/SocialsEditor.tsx'
 import { TraitsEditor } from '../components/TraitsEditor.tsx'
+import { ConnectCode } from '../features/me/ConnectCode.tsx'
+import { SignInCard } from '../features/me/SignInCard.tsx'
 import { YourNews } from '../features/me/YourNews.tsx'
 import { cleanSocials } from '../lib/socials.ts'
 
@@ -375,7 +377,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
               ))}
             </div>
           </F>
-          <F id="traits" label="Your traits" hint="one-liners, 100 characters">
+          <F id="traits" label="Your traits" hint="your connections see these · 100 characters">
             <TraitsEditor value={traits} onChange={setTraits} personName={firstName || 'me'} placeholder="Runs a supper club; allergic to cats" />
           </F>
         </section>
@@ -394,6 +396,8 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+        <SignInCard />
+        <ConnectCode />
         <section className="card p-5">
           <div className="flex items-center justify-between">
             <p className="hud-label">Light your star</p>

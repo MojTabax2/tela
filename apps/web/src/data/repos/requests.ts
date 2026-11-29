@@ -6,10 +6,20 @@ export interface StoredRequest {
   req: ConnectionRequest
 }
 
-/** Pending "X has you on their map" requests to you, newest first (the Inbox). */
-export function watchRequests(db: Firestore, uid: string, onChange: (items: StoredRequest[]) => void, onError: (e: Error) => void): Unsubscribe {
+/**
+ * Requests by field and status: to you and pending (the Inbox), to you and declined (you can
+ * still reach back), from you and pending (sent). Newest first.
+ */
+export function watchRequests(
+  db: Firestore,
+  uid: string,
+  side: 'to' | 'from',
+  status: 'pending' | 'declined',
+  onChange: (items: StoredRequest[]) => void,
+  onError: (e: Error) => void,
+): Unsubscribe {
   return onSnapshot(
-    query(collection(db, 'connectionRequests'), where('to', '==', uid), where('status', '==', 'pending')),
+    query(collection(db, 'connectionRequests'), where(side, '==', uid), where('status', '==', status)),
     (snap) => {
       const out: StoredRequest[] = []
       for (const d of snap.docs) {

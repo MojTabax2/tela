@@ -47,6 +47,13 @@ export interface NodePrefill {
   role?: string | undefined
   type: ConnectionType
   linkedUid: string
+  /** "confirmed" (an accepted request, the default) or "suggested" (found on Tela; connect after saving). */
+  linkStatus?: 'confirmed' | 'suggested'
+  /** Send the connection request once they're saved. */
+  connect?: boolean
+  email?: string
+  phone?: string
+  dob?: string
 }
 
 interface Props {
@@ -71,6 +78,7 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
   const person = e?.kind === 'person' ? e : undefined
   const placeNode = e?.kind === 'place' ? e : undefined
   const pre = e ? undefined : prefill
+  const cap = e?.cap
 
   const [firstName, setFirstName] = useState(person?.firstName ?? pre?.firstName ?? '')
   const [lastName, setLastName] = useState(person?.lastName ?? pre?.lastName ?? '')
@@ -97,9 +105,9 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
   const [lastTraitRun, setLastTraitRun] = useState<AiResult<unknown> | null>(null)
   const firstEmail = person?.contacts.find((c) => c.kind === 'email')
   const firstPhone = person?.contacts.find((c) => c.kind === 'phone')
-  const [email, setEmail] = useState(firstEmail?.value ?? '')
-  const [phone, setPhone] = useState(firstPhone ? formatPhone(firstPhone.value) : '')
-  const [dob, setDob] = useState(person?.dob ?? '')
+  const [email, setEmail] = useState(firstEmail?.value ?? pre?.email ?? '')
+  const [phone, setPhone] = useState(firstPhone ? formatPhone(firstPhone.value) : (pre?.phone ?? ''))
+  const [dob, setDob] = useState(person?.dob ?? pre?.dob ?? '')
   const [socials, setSocials] = useState<Social[]>(e?.socials.length ? e.socials : [{ platform: 'Instagram', handle: '' }])
   const [website, setWebsite] = useState(placeNode?.website ?? '')
   const [errors, setErrors] = useState<Partial<Record<'firstName' | 'lastName' | 'name' | 'email' | 'phone' | 'dob' | 'website' | 'socials', string>>>({})
@@ -237,7 +245,9 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
     const v = validate()
     if (!v) return
     const base = {
-      value: normalizeValue(value, kind === 'person' ? VALUE_MANUAL_MIN : 0.5),
+      value: Math.min(normalizeValue(value, kind === 'person' ? VALUE_MANUAL_MIN : 0.5), cap ?? 10),
+      // Set by Functions after a declined request; kept as is (rules refuse any change).
+      ...(cap != null ? { cap } : {}),
       valueReason: valueReason || undefined,
       gravity: gravity != null ? normalizeValue(gravity) : undefined,
       gravityReason: gravity != null ? gravityReason || undefined : undefined,
@@ -245,7 +255,7 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
       traits,
       socials: v.socials,
       newsPull,
-      linkStatus: e?.linkStatus ?? (pre ? 'confirmed' : 'none'),
+      linkStatus: e?.linkStatus ?? (pre ? (pre.linkStatus ?? 'confirmed') : 'none'),
       linkedUid: e?.linkedUid ?? pre?.linkedUid,
       publicEntityId: e?.publicEntityId,
       hidden: e?.hidden ?? false,
@@ -403,8 +413,8 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
               />
             </Field>
           </div>
-          <p className={`-mt-1 text-[12px] ${hasContact || pre || e?.linkStatus === 'confirmed' ? 'text-ink-3' : 'text-gold'}`}>
-            {pre || e?.linkStatus === 'confirmed'
+          <p className={`-mt-1 text-[12px] ${hasContact || e?.linkStatus === 'confirmed' ? 'text-ink-3' : 'text-gold'}`}>
+            {(pre && pre.linkStatus !== 'suggested') || e?.linkStatus === 'confirmed'
               ? `Private to you. You're already connected with ${first} on Tela; this is for invites and reminders.`
               : hasContact
                 ? `Private to you. If ${first} joins Tela, this is how you'll be connected.`
@@ -430,9 +440,9 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
           className="value-range mt-1"
           type="range"
           min={kind === 'person' ? VALUE_MANUAL_MIN : 0.5}
-          max={10}
+          max={cap ?? 10}
           step={0.5}
-          value={value}
+          value={Math.min(value, cap ?? 10)}
           onChange={(ev) => {
             setValue(Number(ev.target.value))
             setValueTouched(true)
@@ -441,6 +451,7 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }:
           aria-label="How close you are"
         />
         <ValueBar value={value} />
+        {cap != null && <p className="mt-1 text-[12px] text-coral">Capped at {cap} until you're connected with {first}.</p>}
         <div className="mt-1 text-[12px] text-ink-3">
           {valueReason ? (
             <span className="flex items-start gap-2 text-ink-2">
