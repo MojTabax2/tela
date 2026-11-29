@@ -30,7 +30,10 @@ export interface GNode {
   kind: GKind
   name: string
   label: string
+  /** Closeness (0.5–10): distance from you. */
   value: number
+  /** Gravity (0.5–10) when rated: how much pull they have. */
+  gravity?: number
   sector?: Sector
   /** On Tela (linked to a real profile). */
   tela: boolean
@@ -142,6 +145,7 @@ export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false
       name: n.name,
       label,
       value: n.value,
+      ...(n.gravity != null ? { gravity: n.gravity } : {}),
       sector,
       tela,
       faint,
@@ -201,18 +205,24 @@ export function ringForce(radial = 0.3, angular = 0.05): Force {
   return f
 }
 
-export function radiusOf(n: Pick<GNode, 'kind' | 'tela' | 'value' | 'faint'>): number {
+/** What sizes a star: closeness (default) or gravity (Gravity and Both modes). */
+export type SizeBy = 'closeness' | 'gravity'
+
+export function radiusOf(n: Pick<GNode, 'kind' | 'tela' | 'value' | 'faint' | 'gravity'>, sizeBy: SizeBy | 'max' = 'closeness'): number {
   if (n.kind === 'you') return 24
   if (n.kind === 'place') return 14
   if (n.faint) return 7
-  return n.tela ? 8.4 + n.value * 0.55 : 3 + n.value * 0.38
+  const v =
+    sizeBy === 'gravity' ? (n.gravity ?? 1) : sizeBy === 'max' ? Math.max(n.value, n.gravity ?? 0) : n.value
+  return n.tela ? 8.4 + v * 0.55 : 3 + v * 0.38
 }
 
 /** Keeps each star and its label apart (axis-aligned boxes), so default-zoom labels never overlap. */
 export function boxCollide(pad: number): Force {
   let nodes: GNode[] = []
   const box = (n: GNode) => {
-    const r = radiusOf(n)
+    // The largest size a star can take in any mode, so switching modes never causes overlaps.
+    const r = radiusOf(n, 'max')
     const lh = n.lw ? 22 : 0
     return { cx: n.x ?? 0, cy: (n.y ?? 0) + lh / 2, w: Math.max(2 * r, n.lw), h: 2 * r + lh }
   }

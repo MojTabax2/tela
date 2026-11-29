@@ -193,4 +193,9 @@ body {
     width: 100%;
     accent-color: var(--color-gold);
   }
+  /* Gravity uses the cool ramp, so it never reads as closeness. */
+  input[type='range'].gravity-range {
+    width: 100%;
+    accent-color: #7fd6f7;
+  }
 }

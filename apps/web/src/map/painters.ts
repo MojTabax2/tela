@@ -1,8 +1,15 @@
 import type { PlaceType, Sector } from '@tela/core'
-import { clamp, deg, labelByDefault, radiusOf, ringR, SKY, type GLink, type GNode } from './layout.ts'
-import { CORAL, FAINT, GOLD, hexRgb, LIT, QUIET, rgba, SECTOR_STYLE, valueRgb, type Rgb } from './theme.ts'
+import { clamp, deg, labelByDefault, radiusOf, ringR, SKY, type GLink, type GNode, type SizeBy } from './layout.ts'
+import { CORAL, FAINT, GOLD, gravityRgb, hexRgb, LIT, QUIET, rgba, SECTOR_STYLE, UNRATED, valueRgb, type Rgb } from './theme.ts'
 
-export type ColorMode = 'value' | 'sector'
+/**
+ * Map modes. Distance from you is always closeness, so stars never move when you switch.
+ * - closeness: star color + size = closeness (warm gold)
+ * - gravity:   star color + size = gravity (cool blue-white); unrated stars are grey
+ * - both:      your line to each star = closeness, the star itself = gravity
+ * - sector:    star color = family / friends / work / community
+ */
+export type ColorMode = 'closeness' | 'gravity' | 'both' | 'sector'
 
 /** Mutable view state the painters read every frame (kept in a ref, so React doesn't re-render). */
 export interface PaintState {
@@ -142,21 +149,26 @@ export function initials(name: string): string {
 export function makePainters(st: PaintState) {
   const now = () => performance.now()
 
+  const byGravity = () => st.colorMode === 'gravity' || st.colorMode === 'both'
+  const sizeBy = (): SizeBy => (byGravity() ? 'gravity' : 'closeness')
   const colorOf = (n: GNode): Rgb => {
     if (n.kind === 'you') return GOLD
     if (n.faint) return FAINT
     if (st.colorMode === 'sector' && n.sector) return hexRgb(SECTOR_STYLE[n.sector].color)
+    if (byGravity()) return n.gravity != null ? gravityRgb(n.gravity) : UNRATED
     return valueRgb(n.value)
   }
+  /** 0–1 brightness driver for glow, matching what the star's size shows. */
+  const levelOf = (n: GNode) => (n.kind === 'you' ? 1 : clamp((byGravity() ? (n.gravity ?? 1) : n.value) / 10))
   const alphaOf = (n: GNode) => (n.kind !== 'you' && n.value < st.minValue ? 0.12 : 1)
 
   function paintNode(n: GNode, ctx: CanvasRenderingContext2D, k: number, opts: { tile?: boolean } = {}) {
     const x = n.x ?? 0
     const y = n.y ?? 0
-    const r = radiusOf(n)
+    const r = radiusOf(n, sizeBy())
     const c = colorOf(n)
     const t = now()
-    const vNorm = n.kind === 'you' ? 1 : clamp(n.value / 10)
+    const vNorm = levelOf(n)
     ctx.save()
     ctx.globalAlpha = alphaOf(n)
     if (n.kind === 'you') {
@@ -248,17 +260,28 @@ export function makePainters(st: PaintState) {
       ctx.textBaseline = 'middle'
       ctx.fillText(initials(n.name), x, y + 0.4)
     } else {
-      const cc = n.value < 3 ? QUIET.map((q, i) => Math.round((q + c[i]!) / 2)) as unknown as Rgb : c
+      const level = vNorm * 10
+      const cc = !byGravity() && n.value < 3 ? QUIET.map((q, i) => Math.round((q + c[i]!) / 2)) as unknown as Rgb : c
       glow(ctx, x, y, r * (3 + 3.2 * vNorm), cc, 0.3 + 0.6 * vNorm)
       ctx.beginPath()
       ctx.arc(x, y, r, 0, Math.PI * 2)
       ctx.fillStyle = rgba(cc, 1)
       ctx.fill()
-      if (n.value >= 8) {
+      if (level >= 8 && !(byGravity() && n.gravity == null)) {
         ctx.beginPath()
         ctx.arc(x, y, r * 0.45, 0, Math.PI * 2)
         ctx.fillStyle = 'rgba(255,255,255,.9)'
         ctx.fill()
+      }
+      if (byGravity() && n.gravity == null && !opts.tile) {
+        // Not rated yet: a faint dashed halo invites you to rate it.
+        ctx.setLineDash([1.5, 2.5])
+        ctx.beginPath()
+        ctx.arc(x, y, r + 3, 0, Math.PI * 2)
+        ctx.lineWidth = 0.8
+        ctx.strokeStyle = rgba(UNRATED, 0.8)
+        ctx.stroke()
+        ctx.setLineDash([])
       }
     }
 
@@ -309,7 +332,12 @@ export function makePainters(st: PaintState) {
     let a: number
     let w: number
     let c: Rgb
-    if (l.kind === 'you') {
+    if (l.kind === 'you' && st.colorMode === 'both') {
+      // Both: your line to them carries closeness (warm gold, thicker when closer).
+      a = 0.22 + 0.55 * clamp(t.value / 10)
+      w = 0.6 + t.value * 0.16
+      c = valueRgb(t.value)
+    } else if (l.kind === 'you') {
       a = 0.1 + 0.32 * clamp(t.value / 10)
       w = 0.9
       c = hexRgb(SECTOR_STYLE[l.sector ?? 'friends'].color)
@@ -418,7 +446,7 @@ export function makePainters(st: PaintState) {
   function pointer(n: GNode, color: string, ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = color
     ctx.beginPath()
-    ctx.arc(n.x ?? 0, n.y ?? 0, radiusOf(n) + 4, 0, Math.PI * 2)
+    ctx.arc(n.x ?? 0, n.y ?? 0, radiusOf(n, sizeBy()) + 4, 0, Math.PI * 2)
     ctx.fill()
   }
 

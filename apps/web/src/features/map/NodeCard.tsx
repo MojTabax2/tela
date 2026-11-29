@@ -44,13 +44,29 @@ export function NodeCard({ node, all, isWorkplace = false, onEdit, onDelete, onO
         </div>
       </div>
 
-      <div className="mt-4 flex justify-between">
-        <span className="hud-label">Your value</span>
-        <span className="text-[11px] text-ink-3">only you see this</span>
+      <div className="mt-4 grid grid-cols-2 gap-4">
+        <div>
+          <span className="hud-label">Closeness</span>
+          <ValueReadout value={n.value} />
+          <ValueBar value={n.value} />
+        </div>
+        <div>
+          <span className="hud-label">Gravity</span>
+          {n.gravity != null ? (
+            <>
+              <ValueReadout value={n.gravity} ramp="gravity" />
+              <ValueBar value={n.gravity} ramp="gravity" />
+            </>
+          ) : (
+            <button className="mt-1.5 block text-left text-[12.5px] text-ink-3 hover:text-ink" onClick={onEdit}>
+              Not rated yet. How much pull do they have?
+            </button>
+          )}
+        </div>
       </div>
-      <ValueReadout value={n.value} />
-      <ValueBar value={n.value} />
-      {n.valueReason && <p className="mt-1 text-[12px] text-ink-2">Based on your notes: {n.valueReason}</p>}
+      <p className="text-[11px] text-ink-3">Only you see these.</p>
+      {n.valueReason && <p className="mt-1 text-[12px] text-ink-2">Closeness, from your notes: {n.valueReason}</p>}
+      {n.gravityReason && <p className="mt-1 text-[12px] text-ink-2">Gravity, from your notes: {n.gravityReason}</p>}
 
       <Charted completeness={completeness} onEdit={onEdit} />
 
@@ -74,6 +90,7 @@ export function NodeCard({ node, all, isWorkplace = false, onEdit, onDelete, onO
               Your workplace, from your profile. Attach coworkers to it with “Through”.
             </p>
           )}
+          {n.kind === 'person' && n.role && <Row k="Does">{n.role}</Row>}
           {n.description && <p className="mb-2 whitespace-pre-wrap text-ink-2">{n.description}</p>}
           {place && (
             <Row k="Via">

@@ -31,6 +31,7 @@ import { LOCAL_COUNTRY } from '../../lib/locale.ts'
 import { runAi, type AiResult } from '../../ai/index.ts'
 import { structureTraitTask } from '../../ai/tasks/structureTrait.ts'
 import { suggestValueTask, type ValueSuggestion } from '../../ai/tasks/suggestValue.ts'
+import { suggestGravityTask, type GravitySuggestion } from '../../ai/tasks/suggestGravity.ts'
 import { createNode, updateNode, type StoredNode } from '../../data/repos/nodes.ts'
 import { useDb, useSession } from '../../data/session.ts'
 import { InferenceBadge } from '../../components/InferenceBadge.tsx'
@@ -72,6 +73,13 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
   const [valueTouched, setValueTouched] = useState(!!e)
   const [valueReason, setValueReason] = useState(e?.valueReason)
   const [suggestion, setSuggestion] = useState<AiResult<ValueSuggestion> | null>(null)
+  const [role, setRole] = useState(person?.role ?? '')
+  /** Gravity stays unrated (undefined) until you or the quiet suggestion set it. */
+  const [gravity, setGravity] = useState<number | undefined>(e?.gravity)
+  const [gravityTouched, setGravityTouched] = useState(e?.gravity != null)
+  const [gravityReason, setGravityReason] = useState(e?.gravityReason)
+  const [gravitySuggestion, setGravitySuggestion] = useState<AiResult<GravitySuggestion> | null>(null)
+  const gravitySeq = useRef(0)
   const [description, setDescription] = useState(e?.description ?? '')
   const [traits, setTraits] = useState<NodeTrait[]>(e?.traits ?? [])
   const [traitDraft, setTraitDraft] = useState('')
@@ -128,6 +136,32 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notesKey, valueTouched, kind])
+
+  // Quietly suggest gravity from what they do and your notes (unless you've set it yourself).
+  const gravityKey = `${role.trim()}|${description.trim()}|${traits.map((t) => t.text).join('|')}`
+  useEffect(() => {
+    if (kind !== 'person' || gravityTouched || (!role.trim() && !description.trim())) return
+    const seq = ++gravitySeq.current
+    const timer = setTimeout(async () => {
+      try {
+        const res = await runAi(suggestGravityTask, {
+          name: firstName.trim() || 'this person',
+          role,
+          relation,
+          description,
+          traits: traits.map((t) => t.text),
+        })
+        if (seq !== gravitySeq.current || !res.data.known) return
+        setGravitySuggestion(res)
+        setGravity(normalizeValue(res.data.gravity))
+        setGravityReason(res.data.reason)
+      } catch {
+        // No suggestion: gravity stays unrated.
+      }
+    }, 1200)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gravityKey, gravityTouched, kind])
 
   const addTrait = async () => {
     const text = traitDraft.trim()
@@ -194,6 +228,8 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
     const base = {
       value: normalizeValue(value, kind === 'person' ? VALUE_MANUAL_MIN : 0.5),
       valueReason: valueReason || undefined,
+      gravity: gravity != null ? normalizeValue(gravity) : undefined,
+      gravityReason: gravity != null ? gravityReason || undefined : undefined,
       description: description.trim() || undefined,
       traits,
       socials: v.socials,
@@ -212,6 +248,7 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
             name: displayName(v.firstName, v.lastName),
             firstName: v.firstName,
             lastName: v.lastName || undefined,
+            role: role.trim() || undefined,
             type: ptype,
             subtype: ptype === 'family' ? subtype : undefined,
             placeId: placeId || undefined,
@@ -261,6 +298,12 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
       ) : (
         <Field label="Name" error={errors.name}>
           <input className="input" value={placeName} onChange={(ev) => setPlaceName(ev.target.value)} autoFocus required maxLength={120} placeholder="Northwind Labs" />
+        </Field>
+      )}
+
+      {kind === 'person' && (
+        <Field label="What they do" hint="optional">
+          <input className="input" value={role} onChange={(ev) => setRole(ev.target.value)} maxLength={100} placeholder="Partner at a16z" />
         </Field>
       )}
 
@@ -367,7 +410,7 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
 
       <div className="card mb-3 p-3">
         <div className="flex items-center justify-between">
-          <span className="field-label mb-0">How close · private</span>
+          <span className="field-label mb-0">Closeness · private</span>
           <span className="font-mono text-[20px] font-bold text-gold">{value.toFixed(1)}</span>
         </div>
         <input
@@ -395,6 +438,59 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
             valueTouched ? 'Set by you' : `${relation} usually starts at ${prior}. Add notes and it adjusts.`
           ) : (
             'How tied you are to this place'
+          )}
+        </div>
+      </div>
+
+      <div className="card mb-3 p-3">
+        <div className="flex items-center justify-between">
+          <span className="field-label mb-0">Gravity · private</span>
+          {gravity != null ? (
+            <span className="font-mono text-[20px] font-bold text-[#7fd6f7]">{gravity.toFixed(1)}</span>
+          ) : (
+            <span className="font-mono text-[12px] text-ink-3">not rated</span>
+          )}
+        </div>
+        <input
+          className={`gravity-range mt-1 ${gravity == null ? 'opacity-40' : ''}`}
+          type="range"
+          min={0.5}
+          max={10}
+          step={0.5}
+          value={gravity ?? 5}
+          onChange={(ev) => {
+            setGravity(Number(ev.target.value))
+            setGravityTouched(true)
+            setGravityReason(undefined)
+          }}
+          aria-label="Gravity"
+        />
+        {gravity != null && <ValueBar value={gravity} ramp="gravity" />}
+        <div className="mt-1 flex items-start justify-between gap-2 text-[12px] text-ink-3">
+          {gravityReason ? (
+            <span className="flex items-start gap-2 text-ink-2">
+              {gravitySuggestion && <InferenceBadge source={gravitySuggestion.source} route={gravitySuggestion.route} />}
+              <span>Based on what you wrote: {gravityReason}</span>
+            </span>
+          ) : (
+            <span>
+              {kind === 'person'
+                ? 'How much pull they have: how connected they are, how many doors they could open. Not how close you are.'
+                : 'How much pull this place has (a well-known firm, a big conference).'}
+            </span>
+          )}
+          {gravity != null && (
+            <button
+              type="button"
+              className="flex-none text-ink-3 hover:text-ink"
+              onClick={() => {
+                setGravity(undefined)
+                setGravityReason(undefined)
+                setGravityTouched(true)
+              }}
+            >
+              Clear
+            </button>
           )}
         </div>
       </div>

@@ -13,6 +13,8 @@ export interface AdjEntry {
   type: string;
   /** A pending (faint) link to a Tela user. */
   faint: boolean;
+  /** The owner's gravity rating for this node, when set (Reach explanations; later scoring). */
+  g?: number;
 }
 
 interface KeyFields {
@@ -42,7 +44,7 @@ export function adjEntry(data: unknown): AdjEntry | null {
   const parsed = parseMapNode(data);
   if (!parsed.success) return null;
   const n = parsed.data;
-  return { r: n.value, kind: n.kind, type: n.type, faint: n.linkStatus === "faint" };
+  return { r: n.value, kind: n.kind, type: n.type, faint: n.linkStatus === "faint", ...(n.gravity != null ? { g: n.gravity } : {}) };
 }
 
 export interface AdjChange {

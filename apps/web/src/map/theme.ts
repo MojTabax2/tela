@@ -53,6 +53,42 @@ export function valueRgb(v: number): Rgb {
 export const VALUE_GRADIENT =
   'linear-gradient(90deg, #3f4659, #4d556b 16%, #7a7560 37%, #b39a5c 58%, #e2b65a 74%, #ffd474 89%, #fff0c2)'
 
+/**
+ * Gravity color: dim indigo → violet → ice blue-white (massive stars burn blue-white).
+ * Deliberately cool, so "Both" mode reads at a glance: warm links = closeness, cool stars = gravity.
+ */
+const GRAVITY_STOPS: ReadonlyArray<readonly [number, Rgb]> = (
+  [
+    [0.5, '#363a5c'],
+    [2, '#454a78'],
+    [4, '#6a5fd0'],
+    [6, '#7d8cf5'],
+    [7.5, '#5fc8f0'],
+    [9, '#9fe6ff'],
+    [10, '#f0fbff'],
+  ] as const
+).map(([v, h]) => [v, hexRgb(h)] as const)
+
+export function gravityRgb(v: number): Rgb {
+  const first = GRAVITY_STOPS[0]!
+  if (v <= first[0]) return first[1]
+  for (let i = 1; i < GRAVITY_STOPS.length; i++) {
+    const [v1, c1] = GRAVITY_STOPS[i]!
+    if (v <= v1) {
+      const [v0, c0] = GRAVITY_STOPS[i - 1]!
+      const t = (v - v0) / (v1 - v0)
+      return [0, 1, 2].map((k) => Math.round(c0[k]! + (c1[k]! - c0[k]!) * t)) as unknown as Rgb
+    }
+  }
+  return GRAVITY_STOPS[GRAVITY_STOPS.length - 1]![1]
+}
+
+export const GRAVITY_GRADIENT =
+  'linear-gradient(90deg, #363a5c, #454a78 16%, #6a5fd0 37%, #7d8cf5 58%, #5fc8f0 74%, #9fe6ff 89%, #f0fbff)'
+
+/** Unrated gravity: a neutral grey, so you can see who you haven't rated yet. */
+export const UNRATED: Rgb = [96, 104, 124]
+
 export function valueWord(v: number): string {
   return v >= 8 ? 'inner circle' : v >= 6 ? 'close' : v >= 4 ? 'in touch' : 'loose tie'
 }

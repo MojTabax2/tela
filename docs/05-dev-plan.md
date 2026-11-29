@@ -71,7 +71,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
   - **Lighting up:** the gold arc around your star, the Me checklist, Feed nudges, "Charted" on cards with the next best field, and the contact box up front in the person form.
   - **Soft unlock:** Reach at 60% + 5 people (always open in the demo world).
 - [x] **Round 3 (Nov 29):** socials up front (and weighted higher); workplace on Me becomes or links a work place node (new job vs rename prompt); input checks for names, emails, phones (E.164 via libphonenumber-js, also groundwork for G4 matching), cities, handles (pasted links accepted), websites, birthdays
-- [ ] **Proposed, awaiting your call:** a second private value per person (see the chat proposal, "Gravity")
+- [x] **Round 4 (Nov 29): Gravity**, a second private value. Optional `gravity` + "what they do" (`role`), suggested quietly; card readouts; map modes Closeness / Gravity / Both / Sector; "Worth warming up" (gravity ≥ 7, closeness ≤ 4); rules validate it; `adj` carries `g`. Reach scoring with gravity: later (explanations first)
 
 **Done when:** a new real user can build a map of 10+ nodes in `(default)`, with on-device AI suggestions and a visible badge (cloud with redaction when the flag is off).
 

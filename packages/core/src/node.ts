@@ -36,9 +36,16 @@ export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed", "profile"
 
 const NodeBase = z.object({
   name: z.string().trim().min(1).max(120),
+  /** Closeness: how close you are (0.5–10). The map's distance from you. */
   value: z.number().min(VALUE_MIN).max(VALUE_MAX),
-  /** Why the value is what it is (the on-device suggestion's reason, if accepted). */
+  /** Why the closeness is what it is (the quiet suggestion's reason, if kept). */
   valueReason: z.string().max(200).optional(),
+  /**
+   * Gravity: how much pull they have (network, influence, doors they can open), 0.5–10.
+   * Optional (unrated until you or the suggestion set it). Private to you, like closeness.
+   */
+  gravity: z.number().min(VALUE_MIN).max(VALUE_MAX).optional(),
+  gravityReason: z.string().max(200).optional(),
   description: z.string().max(2000).optional(),
   traits: z.array(NodeTrait).max(50).default([]),
   socials: z.array(Social).max(6).default([]),
@@ -55,6 +62,8 @@ export const PersonNode = NodeBase.extend({
   firstName: z.string().trim().min(1).max(NAME_PART_MAX),
   /** Optional, but it's what search and matching to Tela profiles lean on. */
   lastName: z.string().trim().max(NAME_PART_MAX).optional(),
+  /** What they do, e.g. "Partner at a16z". Feeds the gravity suggestion and Reach explanations. */
+  role: z.string().trim().max(100).optional(),
   type: z.enum(CONNECTION_TYPES),
   subtype: z.enum(FAMILY_SUBTYPES).optional(),
   contacts: z.array(Contact).max(6).default([]),

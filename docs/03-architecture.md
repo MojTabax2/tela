@@ -60,7 +60,8 @@ users/{uid}                         owner rw · public subset via callable only
 
 users/{uid}/nodes/{nodeId}          owner rw ONLY
   kind: person|place, name (display), type (+subtype), value (0.5–10), newsPull: bool
-  person: firstName, lastName? (optional, but search and matching lean on it). Read via parseMapNode(), which upgrades older name-only docs
+  person: firstName, lastName? (optional, but search and matching lean on it), role? ("Partner at a16z"). Read via parseMapNode(), which upgrades older name-only docs
+  gravity? (0.5–10, optional), gravityReason?   ← how much pull they have; PRIVATE like value (closeness). adj entries carry it as g
   contacts[], socials[], dob?, website?          ← "facts" used for matching
   description, traits[{text, sentiment, object, category, asOf?, until?, source?}]   ← PRIVATE, never leaves owner
                     (asOf/until: dated facts such as "lives in Florida"; source: manual | news URL | life event)

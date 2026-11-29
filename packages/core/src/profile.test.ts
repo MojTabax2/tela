@@ -10,6 +10,8 @@ import {
   reachUnlock,
   sectorOf,
   splitName,
+  gravityWord,
+  warmUpCandidates,
 } from "./index.ts";
 
 const today = new Date("2026-11-28T12:00:00Z");
@@ -93,6 +95,16 @@ describe("lighting up", () => {
     expect(c.items.reduce((s, i) => s + i.weight, 0)).toBe(100);
     expect(c.next?.key).toBe("contact");
     expect(c.next?.why).toContain("Linus");
+  });
+
+  it("picks high-gravity, low-closeness people to warm up, most untapped first", () => {
+    const p = (id: string, value: number, gravity?: number) => ({
+      id,
+      node: MapNode.parse({ kind: "person", name: id, firstName: id, type: "acquaintance", value, ...(gravity != null ? { gravity } : {}) }),
+    });
+    const picks = warmUpCandidates([p("anish", 1.5, 7.5), p("mom", 10, 6), p("grace", 3, 9.5), p("raj", 2, 4), p("x", 2)]);
+    expect(picks.map((x) => x.item.id)).toEqual(["grace", "anish"]);
+    expect(gravityWord(7.5)).toBe("very connected");
   });
 
   it("unlocks Reach at a 60% profile and 5 people, and always in the demo world", () => {

@@ -40,6 +40,13 @@ Each user owns a **private, weighted map** of their relationships. Nodes are **p
 - **Values are directional:** your value for Mom isn't Mom's value for you. Routing (M11) uses both when both exist.
 - Node **color = value** (cool/grey for weak → warm/saturated for strong).
 
+### M3b — Gravity (second private value)
+- **Closeness** (the value above) answers "will they help me?". **Gravity** answers "how far can their help go?": how connected and influential someone is, how many doors they could open. Example: an a16z partner you've met once is gravity 7.5, closeness 1.5.
+- Optional per person or place (0.5–10), private to you like closeness, never shown to the person or ranked publicly. Quietly suggested from "what they do" and your notes.
+- **Map modes** (distance from you is always closeness, so stars never move): Closeness · Gravity (cool blue-white stars, grey = not rated) · Both (your line to them = closeness, the star = gravity) · Sector.
+- **"Worth warming up"** in the Feed: gravity ≥ 7 and closeness ≤ 4, most untapped first.
+- Later: Reach explanations ("Grace carries weight in investing"), then introducer credibility in route scoring, News Pull priority, keep-in-touch reminders.
+
 ### M4 — Identity matching & faint connections
 - When you add a person or place, Tela checks it against existing profiles using **name, DOB, up to 2 contact addresses, up to 2 socials, and mutual connections**. If the evidence is strong enough, you see: *"They have a Tela profile — connect to it?"*
 - Accepting sends the other user a **faint connection** (dashed edge) to approve. Once approved, the node becomes a profile node, you each keep your own value, and News Pull is offered.

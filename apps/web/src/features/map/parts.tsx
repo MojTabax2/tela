@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { radiusOf, type GNode } from '../../map/layout.ts'
 import { makePainters } from '../../map/painters.ts'
-import { rgba, valueRgb, valueWord } from '../../map/theme.ts'
+import { gravityWord } from '@tela/core'
+import { gravityRgb, rgba, valueRgb, valueWord } from '../../map/theme.ts'
 
 const EMPTY_COUNTS = {
   family: { n: 0, avg: 0 },
@@ -10,7 +11,7 @@ const EMPTY_COUNTS = {
   community: { n: 0, avg: 0 },
 }
 const tilePainters = makePainters({
-  colorMode: 'value',
+  colorMode: 'closeness',
   hoverId: null,
   selectedId: null,
   small: false,
@@ -41,14 +42,15 @@ export function Medal({ node, size = 56 }: { node: Pick<GNode, 'id' | 'kind' | '
   return <canvas ref={ref} aria-hidden style={{ width: size, height: size }} className="flex-none" />
 }
 
-/** Your value as 20 half-point segments, lit along the value ramp. */
-export function ValueBar({ value }: { value: number }) {
+/** A 0.5–10 value as 20 half-point segments, lit along the closeness (gold) or gravity (blue) ramp. */
+export function ValueBar({ value, ramp = 'closeness' }: { value: number; ramp?: 'closeness' | 'gravity' }) {
+  const colorAt = ramp === 'gravity' ? gravityRgb : valueRgb
   return (
     <div className="my-1.5 grid grid-cols-20 gap-0.5" aria-hidden>
       {Array.from({ length: 20 }, (_, i) => {
         const v = (i + 1) / 2
         const on = v <= value
-        const c = valueRgb(v)
+        const c = colorAt(v)
         return (
           <i
             key={i}
@@ -61,11 +63,11 @@ export function ValueBar({ value }: { value: number }) {
   )
 }
 
-export function ValueReadout({ value }: { value: number }) {
+export function ValueReadout({ value, ramp = 'closeness' }: { value: number; ramp?: 'closeness' | 'gravity' }) {
   return (
     <div className="flex items-baseline justify-between">
-      <span className="font-mono text-[22px] font-bold text-gold">{value.toFixed(1)}</span>
-      <span className="text-[12px] text-ink-3">{valueWord(value)}</span>
+      <span className={`font-mono text-[22px] font-bold ${ramp === 'gravity' ? 'text-[#7fd6f7]' : 'text-gold'}`}>{value.toFixed(1)}</span>
+      <span className="text-[12px] text-ink-3">{ramp === 'gravity' ? gravityWord(value) : valueWord(value)}</span>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Crosshair, Hexagon, Lock, UserPlus } from 'lucide-react'
-import { profileCompleteness, reachUnlock, SECTORS, type ChecklistItem, type Sector, type UnlockState } from '@tela/core'
+import { profileCompleteness, reachUnlock, SECTORS, warmUpCandidates, type ChecklistItem, type Sector, type UnlockState } from '@tela/core'
 import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
 import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
@@ -14,7 +14,45 @@ import { NodeForm } from '../features/map/NodeForm.tsx'
 import { GraphView } from '../map/GraphView.tsx'
 import { buildGraph, type GNode } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
-import { VALUE_GRADIENT } from '../map/theme.ts'
+import { GRAVITY_GRADIENT, SECTOR_STYLE, VALUE_GRADIENT } from '../map/theme.ts'
+
+const MODES: ReadonlyArray<{ id: ColorMode; label: string; title: string }> = [
+  { id: 'closeness', label: 'Closeness', title: 'Stars by how close you are' },
+  { id: 'gravity', label: 'Gravity', title: 'Stars by how much pull they have' },
+  { id: 'both', label: 'Both', title: 'Your line to each star = closeness; the star = gravity' },
+  { id: 'sector', label: 'Sector', title: 'Stars by family, friends, work, community' },
+]
+
+/** Bottom-left key for the current map mode. Distance from you is always closeness. */
+function Legend({ mode }: { mode: ColorMode }) {
+  const bar = (g: string) => <span className="inline-block h-1.5 w-28 rounded-full" style={{ background: g }} />
+  if (mode === 'sector') {
+    return (
+      <div className="flex items-center gap-3">
+        {Object.values(SECTOR_STYLE).map((s) => (
+          <span key={s.label} className="flex items-center gap-1.5">
+            <i className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} /> {s.label}
+          </span>
+        ))}
+        <span>· distance = closeness</span>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-1">
+      {mode !== 'gravity' && (
+        <div className="flex items-center gap-2">
+          Closeness {bar(VALUE_GRADIENT)} {mode === 'both' ? 'your line to them' : 'closer & brighter = closer to you'}
+        </div>
+      )}
+      {mode !== 'closeness' && (
+        <div className="flex items-center gap-2">
+          Gravity {bar(GRAVITY_GRADIENT)} bigger & bluer = more pull · grey = not rated
+        </div>
+      )}
+    </div>
+  )
+}
 
 type Panel = { mode: 'feed' } | { mode: 'node'; id: string } | { mode: 'edit'; kind: 'person' | 'place'; id?: string }
 
@@ -30,7 +68,7 @@ export function MapPage() {
   const graph = useMemo(() => buildGraph(nodes, 'main'), [nodes])
 
   const [panel, setPanel] = useState<Panel>({ mode: 'feed' })
-  const [colorMode, setColorMode] = useState<ColorMode>('value')
+  const [colorMode, setColorMode] = useState<ColorMode>('closeness')
   const [minValue, setMinValue] = useState(0)
   const [fitKey, setFitKey] = useState(0)
 
@@ -54,6 +92,7 @@ export function MapPage() {
   const profileC = profileCompleteness(profile)
   const reach = reachUnlock(profileC.score, people.length, world === 'demo')
   const noContact = nodes.filter((s) => s.node.kind === 'person' && s.node.contacts.length === 0)
+  const warm = warmUpCandidates(nodes)
   const selectedId = panel.mode === 'node' ? panel.id : panel.mode === 'edit' ? (panel.id ?? null) : null
   const selected = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined
   const openNode = (id: string | null) => setPanel(id ? { mode: 'node', id } : { mode: 'feed' })
@@ -85,7 +124,7 @@ export function MapPage() {
             <b className="text-ink-2">{people.length}</b> people · <b className="text-ink-2">{placeCount}</b> places
           </div>
           <div>
-            avg value <b className="text-ink-2">{avg.toFixed(1)}</b>
+            avg closeness <b className="text-ink-2">{avg.toFixed(1)}</b>
           </div>
           <div>
             your star <b className="text-gold">{profileC.score}% lit</b>
@@ -93,13 +132,12 @@ export function MapPage() {
         </div>
 
         <div className="absolute top-3 right-4 z-[5] flex flex-wrap justify-end gap-2">
-          <div className="seg" role="group" aria-label="Star color">
-            <button aria-pressed={colorMode === 'value'} onClick={() => setColorMode('value')}>
-              Stars: value
-            </button>
-            <button aria-pressed={colorMode === 'sector'} onClick={() => setColorMode('sector')}>
-              Stars: sector
-            </button>
+          <div className="seg" role="group" aria-label="Map mode">
+            {MODES.map((m) => (
+              <button key={m.id} aria-pressed={colorMode === m.id} onClick={() => setColorMode(m.id)} title={m.title}>
+                {m.label}
+              </button>
+            ))}
           </div>
           <button className="btn" onClick={() => setPanel({ mode: 'edit', kind: 'person' })}>
             <UserPlus size={13} /> Person
@@ -113,9 +151,7 @@ export function MapPage() {
         </div>
 
         <div className="absolute bottom-4 left-5 z-[5] font-mono text-[10.5px] tracking-[0.12em] text-ink-3 uppercase">
-          <div className="flex items-center gap-2">
-            Value <span className="inline-block h-1.5 w-28 rounded-full" style={{ background: VALUE_GRADIENT }} /> 0.5 → 10 · closer &amp; brighter = stronger
-          </div>
+          <Legend mode={colorMode} />
           <label className="mt-1.5 flex items-center gap-2">
             Dim below
             <input type="range" className="value-range w-28" min={0} max={9} step={0.5} value={minValue} onChange={(e) => setMinValue(Number(e.target.value))} aria-label="Dim stars below this value" />
@@ -159,6 +195,24 @@ export function MapPage() {
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {panel.mode === 'feed' && (
             <div className="space-y-5">
+              {warm.length > 0 && (
+                <section className="rounded-xl border border-[#5fc8f0]/30 bg-[#5fc8f0]/[0.04] p-3 text-[12.5px]">
+                  <span className="hud-label">Worth warming up</span>
+                  <p className="mt-1 text-ink-2">Lots of pull, not close yet. A catch-up could open doors later.</p>
+                  <ul className="mt-2 space-y-1">
+                    {warm.map((w) => (
+                      <li key={w.item.id}>
+                        <button className="flex w-full items-center justify-between gap-2 text-left hover:text-ink" onClick={() => openNode(w.item.id)}>
+                          <span className="font-semibold">{w.item.node.name}</span>
+                          <span className="font-mono text-[11px] text-ink-3">
+                            gravity <b className="text-[#7fd6f7]">{w.gravity.toFixed(1)}</b> · closeness <b className="text-gold">{w.closeness.toFixed(1)}</b>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <Nudges
                 profileScore={profileC.score}
                 profileNext={profileC.next}
@@ -309,7 +363,8 @@ function Tip({ n }: { n: GNode }) {
         {n.name} {n.tela && <span className="member ml-1">ON TELA</span>}
       </div>
       <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-3 uppercase">
-        {n.stored ? relationLabel(n.stored) : ''} · value {n.value}
+        {n.stored ? relationLabel(n.stored) : ''} · closeness {n.value}
+        {n.gravity != null ? ` · gravity ${n.gravity}` : ''}
       </div>
     </div>
   )

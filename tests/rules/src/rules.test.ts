@@ -187,6 +187,9 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
       await assertFails(setDoc(ref, person("")));
       await assertFails(setDoc(ref, person("x".repeat(121))));
       await assertFails(setDoc(ref, person("Dean", { traits: "hates spiders" })));
+      await assertFails(setDoc(ref, person("Dean", { gravity: 11 })));
+      await assertFails(setDoc(ref, person("Dean", { gravity: "high" })));
+      await assertSucceeds(setDoc(ref, person("Dean", { gravity: 7.5 })));
       await assertFails(setDoc(ref, person("Dean", { traits: Array.from({ length: 51 }, (_, i) => ({ text: `t${i}` })) })));
       await assertSucceeds(setDoc(ref, person("Dean", { value: 0.5 })));
       await assertSucceeds(setDoc(ref, { kind: "place", name: "Acme", type: "work", value: 7 }));
