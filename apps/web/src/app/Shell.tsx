@@ -16,7 +16,7 @@ const NAV = [
 export function Shell() {
   const warning = useSession((s) => s.warning)
   const unread = useMyData((s) => s.news.filter((n) => !n.item.read).length)
-  const unreadInbox = useMyData((s) => s.notifications.filter((n) => !n.read).length)
+  const unreadInbox = useMyData((s) => s.requests.length)
   useNewsPullOnOpen()
 
   return (

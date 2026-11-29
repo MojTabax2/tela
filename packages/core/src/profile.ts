@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TRAIT_CATEGORIES, TRAIT_SENTIMENTS } from "./traits.ts";
+import { NodeTrait, TEXT_MAX, TRAIT_CATEGORIES, TRAIT_SENTIMENTS } from "./traits.ts";
 
 /**
  * The profile gate (docs/02-product-scope.md M1): nobody enters the map until
@@ -87,8 +87,41 @@ export const ProfileDetails = z.object({
   school: z.string().trim().max(100).optional(),
   bio: z.string().trim().max(280).optional(),
   interests: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+  /** Your own traits ("Runs a supper club", "Allergic to cats"): same one-liners as on a star. */
+  traits: z.array(NodeTrait).max(30).default([]),
 });
 export type ProfileDetails = z.infer<typeof ProfileDetails>;
+
+/** News you post about yourself lives on your profile for this many days, then you choose to keep it as a trait. */
+export const POST_TTL_DAYS = 14;
+
+/**
+ * One piece of your own news ("Just got engaged to Mat"). Your confirmed connections see it in their
+ * News Pull while it's live. After POST_TTL_DAYS it leaves your profile and you're asked whether to keep
+ * it as a trait (`keep` is the private AI's suggested trait wording, e.g. "Engaged to Mat").
+ */
+export const ProfilePost = z.object({
+  id: z.string().min(1).max(40),
+  text: z.string().trim().min(1).max(TEXT_MAX),
+  date: z.string().regex(ISO_DATE),
+  major: z.boolean().default(false),
+  keep: z.string().max(TEXT_MAX).optional(),
+  category: z.enum(TRAIT_CATEGORIES).optional(),
+});
+export type ProfilePost = z.infer<typeof ProfilePost>;
+
+/** Days since the post's date (0 on the day). */
+export function postAgeDays(post: Pick<ProfilePost, "date">, today: Date = new Date()): number {
+  const t0 = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.floor((t0 - Date.parse(`${post.date}T00:00:00Z`)) / 86_400_000);
+}
+
+export const isPostLive = (post: Pick<ProfilePost, "date">, today: Date = new Date()) => postAgeDays(post, today) < POST_TTL_DAYS;
+
+/** Details people who know you can find you by (G4 matching). Missing = findable. Name always counts. */
+export const FINDABLE_FIELDS = ["email", "phone", "socials", "dob"] as const;
+export type FindableField = (typeof FINDABLE_FIELDS)[number];
+export const isFindable = (p: { findable?: Record<string, boolean> | undefined } | null | undefined, f: FindableField) => p?.findable?.[f] !== false;
 
 /** users/{uid} as the client reads it. Unknown fields are dropped. */
 export const ProfileDoc = ProfileDetails.partial().extend({
@@ -101,6 +134,7 @@ export const ProfileDoc = ProfileDetails.partial().extend({
   fact: ProfileFact.optional(),
   onboarded: z.boolean().optional(),
   findable: z.record(z.string(), z.boolean()).optional(),
+  posts: z.array(ProfilePost).max(20).optional(),
   /** The place node on your map that mirrors your current workplace (kept in sync from Me). */
   workNodeId: z.string().optional(),
   /** When News Pull last ran for you (ISO timestamp); it runs on open if older than 20 hours. */

@@ -1,16 +1,18 @@
 import { HttpsError, onCall } from "firebase-functions/https";
 import { logger } from "firebase-functions";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import {
   EnterDemoV1Request,
   isOnboarded,
   parseMapNode,
   ProfileDoc,
   profileNameParts,
+  type ConnectionRequest,
   type EnterDemoV1Response,
   type PersonNode,
 } from "@tela/core";
 import { CALLABLE_INVOKER, DEMO_WORLD, ENFORCE_APP_CHECK } from "../config.ts";
+import { publicCard, requestId } from "../lib/people.ts";
 import { writeBirthdayReminders, zoneToday } from "../lib/reminders.ts";
 import { dbFor, worldOf } from "../lib/world.ts";
 
@@ -92,11 +94,14 @@ export const enterDemoV1 = onCall(
         await batch.commit();
       }
       await profileRef.update({ lastNewsPullAt: FieldValue.delete() });
+      await clearConnections(demo, uid);
     } else if (!(await nodesCol.limit(1).get()).empty) {
       return { profileCopied, nodesCreated: 0, needsOnboarding: false };
     }
 
-    const template = (await demo.doc("demoTemplate/you").get()).data() as { nodes?: Array<Record<string, unknown>> } | undefined;
+    const template = (await demo.doc("demoTemplate/you").get()).data() as
+      | { nodes?: Array<Record<string, unknown>>; pendingRequests?: Array<{ uid: string; type: string }> }
+      | undefined;
     if (!template?.nodes?.length) {
       logger.error("demoTemplate/you is missing: seed the demo database first (scripts/demo-seed.mjs).");
       throw new HttpsError("failed-precondition", "The demo world isn't ready yet.");
@@ -122,6 +127,30 @@ export const enterDemoV1 = onCall(
       }
       await batch.commit();
     }
+    // Inbox: people who already had you on their map before you joined ("Jean Postel and 3 others").
+    const pending = template.pendingRequests ?? [];
+    if (pending.length) {
+      const snaps = await demo.getAll(...pending.map((p) => demo.doc(`users/${p.uid}`)));
+      const batch = demo.batch();
+      pending.forEach((p, i) => {
+        const card = publicCard(p.uid, snaps[i]?.data());
+        const req: ConnectionRequest = {
+          from: p.uid,
+          to: uid,
+          fromName: card.name,
+          ...(card.role ? { fromRole: card.role } : {}),
+          ...(card.city ? { fromCity: card.city } : {}),
+          ...(card.fact ? { fromFact: card.fact } : {}),
+          connectionType: p.type,
+          status: "pending",
+          via: "backfill",
+          createdAt: new Date(Date.now() - (i + 1) * 3_600_000).toISOString(),
+        };
+        batch.set(demo.doc(`connectionRequests/${requestId(p.uid, uid)}`), req);
+      });
+      await batch.commit();
+    }
+
     // Today's reminders now, rather than at tomorrow's 08:00 run (Katherine's birthday is in 7 days).
     await writeBirthdayReminders(demo, uid, people, zoneToday());
     return { profileCopied, nodesCreated: created, needsOnboarding: false };
@@ -155,3 +184,24 @@ function personalize(node: Record<string, unknown>, lastName: string | undefined
   }
   return out;
 }
+
+/**
+ * Reset: your connection requests, links and their echoes in synthetic people's routing
+ * entries go, so the Inbox story starts over.
+ */
+async function clearConnections(db: Firestore, uid: string): Promise<void> {
+  const [sent, received, edges] = await Promise.all([
+    db.collection("connectionRequests").where("from", "==", uid).get(),
+    db.collection("connectionRequests").where("to", "==", uid).get(),
+    db.collection("edges").where("parties", "array-contains", uid).get(),
+  ]);
+  const others = new Set<string>();
+  for (const d of [...sent.docs, ...received.docs]) others.add(d.get("from") === uid ? d.get("to") : d.get("from"));
+  const batch = db.batch();
+  for (const d of [...sent.docs, ...received.docs, ...edges.docs]) batch.delete(d.ref);
+  for (const other of others) {
+    if (other.startsWith("demo-")) batch.set(db.doc(`adj/${other}`), { out: { [`u:${uid}`]: FieldValue.delete() } }, { merge: true });
+  }
+  await batch.commit();
+}
+

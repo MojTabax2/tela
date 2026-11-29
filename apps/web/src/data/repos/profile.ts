@@ -9,7 +9,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { displayName, MapNode, OnboardingInput, ProfileDetails, ProfileDoc, ProfileFact } from '@tela/core'
+import { displayName, MapNode, NodeTrait, OnboardingInput, ProfileDetails, ProfileDoc, ProfileFact, ProfilePost } from '@tela/core'
 
 export type { ProfileDoc }
 
@@ -118,4 +118,24 @@ export async function saveProfileDetails(
     { merge: true },
   )
   await batch.commit()
+}
+
+/** Your own news posts (the whole list; ≤ 20). Functions share live ones with your confirmed connections. */
+export async function savePosts(db: Firestore, uid: string, posts: ProfilePost[]): Promise<void> {
+  await setDoc(doc(db, 'users', uid), { posts: posts.map((p) => ProfilePost.parse(p)), updatedAt: serverTimestamp() }, { merge: true })
+}
+
+/** Keeps an expired post as one of your traits (dated) and removes the post. */
+export async function keepPostAsTrait(db: Firestore, uid: string, profile: ProfileDoc | null, post: ProfilePost, text: string): Promise<void> {
+  const trait = NodeTrait.parse({ text, sentiment: 'fact', category: post.category ?? 'other', asOf: post.date, source: 'news' })
+  await setDoc(
+    doc(db, 'users', uid),
+    { traits: [...(profile?.traits ?? []), trait], posts: (profile?.posts ?? []).filter((p) => p.id !== post.id), updatedAt: serverTimestamp() },
+    { merge: true },
+  )
+}
+
+/** Which details people who know you can find you by. */
+export async function setFindable(db: Firestore, uid: string, findable: Record<string, boolean>): Promise<void> {
+  await setDoc(doc(db, 'users', uid), { findable, updatedAt: serverTimestamp() }, { merge: true })
 }

@@ -86,7 +86,7 @@ export function checkWorld(world: DemoWorld): CheckReport {
 
   // Sergey is exactly 4 hops away (no 1-, 2- or 3-hop path), treating every tie as two-way
   const adj = reachAdjacency(world)
-  for (const uid of world.template.pendingRequests) (adj[uid] ??= {})[YOU] = { r: 1, faint: true }
+  for (const { uid } of world.template.pendingRequests) (adj[uid] ??= {})[YOU] = { r: 1, faint: true }
   const sergeyDistance = undirectedDistance(adj, YOU, 'e:sergey-brin')
   if (sergeyDistance !== 4) err(`distance(you, Sergey) is ${sergeyDistance}, expected exactly 4`)
 

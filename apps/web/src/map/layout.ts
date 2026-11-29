@@ -1,4 +1,4 @@
-import { sectorOf, type MapNode, type Sector } from '@tela/core'
+import { sectorOf, type ExpandV1Response, type MapNode, type Sector } from '@tela/core'
 import type { StoredNode } from '../data/repos/nodes.ts'
 import { SECTOR_STYLE } from './theme.ts'
 
@@ -46,6 +46,8 @@ export interface GNode {
   /** Label box width in graph units at the default zoom (0 = no label by default). */
   lw: number
   newsUnread: boolean
+  /** People beyond your map shown by expanding someone: links from you (2 = a friend's friend). */
+  depth?: number
   stored?: StoredNode
   x?: number
   y?: number
@@ -58,7 +60,7 @@ export interface GNode {
 export interface GLink {
   source: string | GNode
   target: string | GNode
-  kind: 'you' | 'place' | 'faint' | 'route'
+  kind: 'you' | 'place' | 'faint' | 'route' | 'expand'
   sector?: Sector
   /** Reach routes: which route, which hop, and what the hop shows (a band, or your own rating). */
   route?: number
@@ -368,6 +370,85 @@ export function withRoutes(base: Graph, reach: ReachLike | null): { graph: Graph
     chains.push(chain.map((n) => n.id))
   })
   return { graph: { nodes, links }, chains }
+}
+
+/* ---------- expansion: someone's constellation, beyond your map ---------- */
+
+/** One expanded person: their star (`parentId`, on your map or from the previous expansion) and their connections. */
+export interface Expansion {
+  parentId: string
+  uid: string
+  data: ExpandV1Response
+}
+
+/** People drawn per expansion (the strongest links first); the card lists the rest. */
+export const EXPAND_SHOWN = 20
+
+/**
+ * Adds each expansion's connections around its star, fanned outward (away from you), as
+ * fixed stars joined by band-coloured links. Connections already on your map link to their
+ * existing star. Returns the ids to frame (the last expansion).
+ */
+export function withExpansions(base: Graph, chain: readonly Expansion[]): { graph: Graph; fit: string[] } {
+  if (!chain.length) return { graph: base, fit: [] }
+  const nodes = [...base.nodes]
+  const links = [...base.links]
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const byUid = new Map<string, GNode>()
+  for (const n of nodes) {
+    const u = n.stored?.node.linkedUid
+    if (u && n.stored?.node.linkStatus === 'confirmed') byUid.set(u, n)
+  }
+  let fit: string[] = []
+  // Each fan points away from where it came from: you for the first step, then the previous star.
+  let fromX = 0
+  let fromY = 0
+  for (const ex of chain) {
+    const parent = byId.get(ex.parentId)
+    if (!parent) break
+    const px = parent.x ?? 0
+    const py = parent.y ?? 0
+    const out = px - fromX || py - fromY ? Math.atan2(py - fromY, px - fromX) : -Math.PI / 2
+    fromX = px
+    fromY = py
+    const conns = ex.data.connections.slice(0, EXPAND_SHOWN)
+    const spread = Math.min(Math.PI * 1.25, 0.3 * conns.length + 0.5)
+    const radius = 150 + conns.length * 5
+    fit = [parent.id]
+    conns.forEach((c, i) => {
+      let node = byUid.get(c.uid) ?? byId.get(`x:${c.uid}`)
+      if (!node) {
+        const t = conns.length === 1 ? 0 : i / (conns.length - 1) - 0.5
+        const a = out + t * spread
+        const r = radius * (i % 2 ? 1.22 : 1)
+        const x = px + Math.cos(a) * r
+        const y = py + Math.sin(a) * r
+        node = {
+          id: `x:${c.uid}`,
+          kind: 'other',
+          name: c.name,
+          label: c.name,
+          value: 0,
+          tela: true,
+          faint: false,
+          ang: Math.atan2(y, x),
+          tr: Math.hypot(x, y),
+          lw: 0,
+          newsUnread: false,
+          depth: ex.data.depth + 1,
+          x,
+          y,
+          fx: x,
+          fy: y,
+        }
+        nodes.push(node)
+        byId.set(node.id, node)
+      }
+      links.push({ source: parent.id, target: node.id, kind: 'expand', band: c.band })
+      fit.push(node.id)
+    })
+  }
+  return { graph: { nodes, links }, fit }
 }
 
 /* ---------- forces ---------- */

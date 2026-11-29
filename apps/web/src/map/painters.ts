@@ -24,6 +24,8 @@ export interface PaintState {
   profileScore: number
   /** Reach overlay: the active route lights up hop by hop from `start` (ms); chains = map ids per route. */
   reach?: { route: number; start: number; chains: string[][] } | null
+  /** Expanding someone: these stars stay bright, the rest of your sky dims. */
+  focus?: ReadonlySet<string> | null
 }
 
 const HOP_MS = 560
@@ -174,6 +176,10 @@ export function makePainters(st: PaintState) {
   const elapsed = () => (st.reach ? now() - st.reach.start : 0)
   const hopProgress = (hop: number) => clamp((elapsed() - hop * HOP_MS) / HOP_MS)
   const alphaOf = (n: GNode) => {
+    if (st.focus && !st.reach) {
+      if (!st.focus.has(n.id)) return n.kind === 'other' ? 0.35 : 0.16
+      return n.depth ? Math.max(0.55, 1 - (n.depth - 2) * 0.18) : 1
+    }
     if (st.reach) {
       const idx = chain().indexOf(n.id)
       if (idx < 0) return n.kind === 'other' || n.kind === 'entity' ? 0 : 0.13
@@ -454,6 +460,20 @@ export function makePainters(st: PaintState) {
     const s = l.source
     const t = l.target
     if (typeof s !== 'object' || typeof t !== 'object') return
+    if (l.kind === 'expand') {
+      const inFocus = !st.focus || (st.focus.has(s.id) && st.focus.has(t.id))
+      ctx.save()
+      ctx.globalAlpha = st.reach ? 0 : inFocus ? 0.7 : 0.2
+      ctx.strokeStyle = rgba(BAND_RGB[l.band ?? 'fair'] ?? FAINT, 1)
+      ctx.lineWidth = (l.band === 'strong' ? 1.8 : l.band === 'good' ? 1.4 : 1) / Math.max(0.7, k * 0.8)
+      if (l.band === 'weak') ctx.setLineDash([3, 3])
+      ctx.beginPath()
+      ctx.moveTo(s.x ?? 0, s.y ?? 0)
+      ctx.lineTo(t.x ?? 0, t.y ?? 0)
+      ctx.stroke()
+      ctx.restore()
+      return
+    }
     let a: number
     let w: number
     let c: Rgb
@@ -477,6 +497,7 @@ export function makePainters(st: PaintState) {
     }
     if (t.value < st.minValue) a *= 0.2
     if (st.reach) a *= 0.12
+    if (st.focus && !(st.focus.has(s.id) && st.focus.has(t.id))) a *= 0.2
     ctx.save()
     ctx.globalAlpha = a
     ctx.strokeStyle = rgba(c, 1)

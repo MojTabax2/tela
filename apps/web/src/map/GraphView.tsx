@@ -16,6 +16,8 @@ export interface GraphViewProps {
   reach?: PaintState['reach']
   /** Frame these node ids (e.g. the active route) instead of the whole sky. */
   fitIds?: string[] | undefined
+  /** Keep these stars bright and dim the rest (expanding someone's connections). */
+  focusIds?: string[] | undefined
   onSelect: (id: string | null) => void
   /** Change it to re-frame the sky (the "Fit" button). */
   fitKey?: number
@@ -38,6 +40,7 @@ export function GraphView({
   profileScore = 0,
   reach = null,
   fitIds,
+  focusIds,
   onSelect,
   fitKey = 0,
   small = false,
@@ -66,7 +69,7 @@ export function GraphView({
     reach,
   })
   useLayoutEffect(() => {
-    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, profileScore, reach, dense: graph.nodes.length > 29 })
+    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, profileScore, reach, focus: focusIds?.length ? new Set(focusIds) : null, dense: graph.nodes.length > 29 })
   })
   const paintersRef = useRef<ReturnType<typeof makePainters> | null>(null)
   const P = () => (paintersRef.current ??= makePainters(paintRef.current))

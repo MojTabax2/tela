@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 // Both generated rules files come from one template (scripts/build-rules.mjs).
@@ -213,6 +213,9 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
     await assertSucceeds(getDoc(doc(as("bob"), "connectionRequests/r1")));
     await assertFails(getDoc(doc(as("carol"), "connectionRequests/r1")));
     await assertFails(setDoc(doc(as("bob"), "connectionRequests/r1"), { status: "accepted" }));
+    // The Inbox query: only your own requests.
+    await assertSucceeds(getDocs(query(collection(as("bob"), "connectionRequests"), where("to", "==", "bob"), where("status", "==", "pending"))));
+    await assertFails(getDocs(query(collection(as("carol"), "connectionRequests"), where("to", "==", "bob"))));
   });
 
   it("makes public entities readable but not writable", async () => {
@@ -224,7 +227,13 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "lifeEvents/pub"), { uid: "bob", headline: "Opened a bakery", public: true });
       await setDoc(doc(ctx.firestore(), "lifeEvents/priv"), { uid: "bob", headline: "Private", public: false });
+      await setDoc(doc(ctx.firestore(), "lifeEvents/bob_p1"), { uid: "bob", headline: "Just got engaged", public: false, audience: ["alice"] });
     });
+    // Your own news reaches your confirmed connections only, and only through a query they can prove.
+    await assertSucceeds(getDoc(doc(as("alice"), "lifeEvents/bob_p1")));
+    await assertFails(getDoc(doc(as("carol"), "lifeEvents/bob_p1")));
+    await assertSucceeds(getDocs(query(collection(as("alice"), "lifeEvents"), where("audience", "array-contains", "alice"))));
+    await assertFails(getDocs(query(collection(as("carol"), "lifeEvents"), where("uid", "==", "bob"))));
     await assertSucceeds(getDoc(doc(as("alice"), "lifeEvents/pub")));
     await assertFails(getDoc(doc(as("alice"), "lifeEvents/priv")));
     await assertFails(setDoc(doc(as("alice"), "lifeEvents/new"), { uid: "alice", headline: "x", public: true }));
@@ -234,5 +243,6 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
   it("keeps server-only collections closed", async () => {
     await assertFails(getDoc(doc(as("alice"), "adj/alice")));
     await assertFails(setDoc(doc(as("alice"), "adj/alice"), { out: {} }));
+    for (const path of ["idx/h1", "shadowIdx/h1", "_server/pepper"]) await assertFails(getDoc(doc(as("alice"), path)));
   });
 });

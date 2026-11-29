@@ -1,9 +1,10 @@
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { onDocumentWritten, type FirestoreEvent } from "firebase-functions/v2/firestore";
 import type { Change, DocumentSnapshot } from "firebase-functions/v2/firestore";
-import { DATABASE_ID, type World } from "@tela/core";
+import { DATABASE_ID, matchVerdict, parseMapNode, type PersonNode, type World } from "@tela/core";
 import { DEMO_WORLD } from "../config.ts";
 import { adjChange } from "../lib/adj.ts";
+import { lookup, nodeFacts, profileFacts, reindex, sameFacts } from "../lib/identity.ts";
 import { dbFor } from "../lib/world.ts";
 
 /**
@@ -41,9 +42,53 @@ async function project(world: World, event: NodeEvent): Promise<void> {
   }
 }
 
+const personOf = (data: unknown): PersonNode | null => {
+  const p = parseMapNode(data);
+  return p.success && p.data.kind === "person" ? p.data : null;
+};
+
+/**
+ * Matching (docs/03 §4), real world only: keeps this node's facts in the shadow index
+ * (for sign-up backfill) and, when its facts change, looks for a Tela profile with ≥ 4
+ * matching findable facts. A match marks the node "suggested" ("They're on Tela").
+ */
+async function matchNode(event: NodeEvent): Promise<void> {
+  const { uid, nodeId } = event.params;
+  const db = dbFor("real");
+  const before = personOf(event.data?.before.exists ? event.data.before.data() : undefined);
+  const after = personOf(event.data?.after.exists ? event.data.after.data() : undefined);
+  const bf = before ? nodeFacts(before) : [];
+  const af = after ? nodeFacts(after) : [];
+  if (sameFacts(bf, af)) return; // our own linkStatus updates land here and stop
+  await reindex("real", db, "shadowIdx", `${uid}/${nodeId}`, bf, af);
+  if (!after || after.linkStatus === "faint" || after.linkStatus === "confirmed") return;
+
+  const candidates = [...(await lookup("real", db, "idx", af)).entries()]
+    .filter(([cand, n]) => cand !== uid && n >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  let found: string | null = null;
+  for (const [cand] of candidates) {
+    const them = (await db.doc(`users/${cand}`).get()).data();
+    if (them && matchVerdict(af, profileFacts(them, true)).match) {
+      found = cand;
+      break;
+    }
+  }
+  const ref = db.doc(`users/${uid}/nodes/${nodeId}`);
+  if (found && (after.linkStatus !== "suggested" || after.linkedUid !== found)) {
+    await ref.update({ linkStatus: "suggested", linkedUid: found });
+  } else if (!found && after.linkStatus === "suggested") {
+    await ref.update({ linkStatus: "none", linkedUid: FieldValue.delete() });
+  }
+}
+
 export const adjOnNodeWriteReal = onDocumentWritten(
   { document: NODE_PATH, database: DATABASE_ID.real },
-  (event) => project("real", event),
+  async (event) => {
+    await project("real", event);
+    await matchNode(event);
+  },
 );
 
 export const adjOnNodeWriteDemo = onDocumentWritten(

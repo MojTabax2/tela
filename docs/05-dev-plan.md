@@ -12,7 +12,7 @@ Each gate leaves the app **deployed, demoable and submittable**. When a gate is 
 | **G1** | **My Map + on-device AI** | 4.5 | 8 | 🟡 *Emergency minimum*: a private relationship map with a real hybrid-AI privacy router |
 | **G2** | **Demo world + Reach Sergey Brin** | 4.5 | 12.5 | 🟢 ***Recommended minimum***: the full core idea, live on 1,000 fake users |
 | G3 | Living map: News Pull + reminders | 3.5 | 16 | 🟢 strongest hybrid story (grounded cloud + private on-device) · ✅ deployed Nov 29 |
-| G4 | Network: matching, faint links, backfill, expand | 4 | 20 | 🔵 full P0 |
+| G4 | Network: matching, faint links, backfill, expand | 4 | 20 | 🔵 full P0 · ✅ built Nov 29 |
 | G5 | Extras: LinkedIn, crush, smart add, push | 3 | 23 | 🔵 P0 + P1 |
 | S | Submission block (fixed) | 3 | 26 | — |
 | T | Teardown of the demo world (after judging) | 0.25 | — | — |
@@ -104,14 +104,18 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G4 — Network: matching, faint links, backfill, expand (4h)
 
-- [ ] **Per-field findability toggles** on Me, and an **email verification link** for typed emails (from G1). Only verified, findable facts enter `idx/`
-- [ ] `packages/core/normalize` (email, phone E.164, socials, names, DOB) + tests
-- [ ] HMAC blind index (per-world pepper in Secret Manager): `idx/` and `shadowIdx/` projections
-- [ ] `matchNodeV1`: ≥ 4 facts, or 3 facts + 2 mutual connections; DOB veto → "They're on Tela" chip
-- [ ] Connect → `connectionRequests` + faint `edges` → **Inbox** accept/decline → confirmed, prompt to rate back
-- [ ] **Sign-up backfill** in `completeOnboarding`. Entering Demo mode reuses the same flow ("Jean Postel and 3 others already have you on their map")
-- [ ] **Search-to-add** requiring ≥ 4 correct facts
-- [ ] `expandProfileV1(uid, depth ≤ 3)`: confirmed, visible Tela users only, band-colored edges, a neighbouring constellation fades in with a breadcrumb
+**Status (Nov 29):** built and verified on the emulators (deploy pending a Firebase CLI re-login). Notes from review folded in: the **Inbox is for connection requests only** (big news and birthdays live in the Feed and News), **Invite to Tela** on every star that isn't on Tela, and **your own news and traits** on Me.
+
+- [x] **Findability toggles** on Me (emails, phones, socials, birthday; name always counts). *Email verification link for typed emails: later*
+- [x] `packages/core/facts` (normalize email with Gmail rules, phone E.164, socials, names, DOB; `matchVerdict`) + tests
+- [x] HMAC blind index: `idx/` (findable profile facts) and `shadowIdx/` (facts on people's maps). Per-world pepper in a server-only document (`_server/pepper`, rules deny all); Secret Manager later changes one file
+- [x] Matching on node writes (real world): ≥ 4 facts, or 3 + 2 mutual; a different DOB vetoes → node "suggested" → **"Bob is on Tela. Connect"** on the card
+- [x] `connectV1` re-checks the match, sends the request, draws a faint link (synthetic demo people accept at once) → **Inbox** accept/decline via `respondV1` → confirmed both ways, then **"Add Jean to your map"** opens pre-filled (name, role, how they know you, linked). Declining is silent
+- [x] **Sign-up backfill** on the first `onboarded` write; demo entry seeds "Jean Postel and 3 others already have you on their map"; Reset demo clears requests and links
+- [ ] Search-to-add requiring ≥ 4 correct facts (later)
+- [x] `expandV1`: a confirmed Tela user up to 2 links away → their confirmed connections (public card + link band only), fanned out around their star, earlier steps dimmed, breadcrumb "You › Jean › Dennis". Layer 3 is the limit
+- [x] **Invite to Tela** for stars not on Tela: email (subject + message), SMS and WhatsApp prefilled; socials copy the message and open their profile or DM page (copy only in the demo world: never a real stranger's page). Resend email later
+- [x] **Your news** on Me (≤ 100 characters, live 14 days): shared with your confirmed connections through `lifeEvents` (`audience`), picked up by their News Pull; people it names join your map ("Just got engaged to Mat" → Mat, partner, with Undo); when it wraps up, **keep it as a trait** (dated) or let it go. **Your traits** on Me, same one-liners as on a star. Traits everywhere are capped at 100 characters (older, longer ones are trimmed on read)
 
 ## G5 — Extras (3h)
 

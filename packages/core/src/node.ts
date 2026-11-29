@@ -8,21 +8,10 @@ import {
   type PlaceType,
 } from "./domain.ts";
 import { displayName, ISO_DATE, NAME_PART_MAX, Social, splitName } from "./profile.ts";
-import { TRAIT_CATEGORIES, TRAIT_SENTIMENTS } from "./traits.ts";
-import { VALUE_MAX, VALUE_MIN } from "./value.ts";
+import { NodeTrait } from "./traits.ts";
 
-/** A private one-liner about a node. Dated facts carry asOf/until (news-derived traits, G3). */
-export const NodeTrait = z.object({
-  text: z.string().trim().min(1).max(200),
-  sentiment: z.enum(TRAIT_SENTIMENTS).optional(),
-  object: z.string().max(60).optional(),
-  category: z.enum(TRAIT_CATEGORIES).optional(),
-  asOf: z.string().regex(ISO_DATE).optional(),
-  until: z.string().regex(ISO_DATE).optional(),
-  /** "manual", a news URL, or "life_event". */
-  source: z.string().max(500).optional(),
-});
-export type NodeTrait = z.infer<typeof NodeTrait>;
+export { NodeTrait };
+import { VALUE_MAX, VALUE_MIN } from "./value.ts";
 
 export const Contact = z.object({
   kind: z.enum(["email", "phone"]),
@@ -32,7 +21,8 @@ export const Contact = z.object({
 export type Contact = z.infer<typeof Contact>;
 
 /** Where a node came from. "profile": mirrored from your own profile (your workplace). */
-export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed", "profile"] as const;
+/** "news": added because your own news mentioned them ("Just got engaged to Mat"). */
+export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed", "profile", "news"] as const;
 
 const NodeBase = z.object({
   name: z.string().trim().min(1).max(120),

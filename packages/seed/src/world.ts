@@ -136,7 +136,7 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
   /* ---- background population ---- */
   const taken = new Set<string>([
     ...CAST.filter((c) => c.lastName !== YOUR_LAST_NAME).map((c) => `${c.firstName} ${c.lastName}`),
-    ...TEMPLATE_NODES.flatMap((n) => (n.kind === 'person' && n.lastName && n.lastName !== YOUR_LAST_NAME ? [`${n.firstName} ${n.lastName}`] : [])),
+    ...TEMPLATE_NODES.flatMap((n) => (n.kind === 'person' && n.linkStatus !== 'suggested' && n.lastName && n.lastName !== YOUR_LAST_NAME ? [`${n.firstName} ${n.lastName}`] : [])),
   ])
   const bgCount = WORLD_SIZE - CAST.length
   const names = generateNames(rng, bgCount, taken)
@@ -294,7 +294,7 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
     .slice(0, GOOGLER_RATERS)
 
   /* ---- keep the story's shape: prune ties that would shortcut it ---- */
-  const youNeighbors = new Set<string>([...Object.keys(TEMPLATE_IN_RATINGS), ...linkedTemplateUids(), ...PENDING_REQUESTS])
+  const youNeighbors = new Set<string>([...Object.keys(TEMPLATE_IN_RATINGS), ...linkedTemplateUids(), ...suggestedTemplateUids(), ...PENDING_REQUESTS.map((p) => p.uid)])
   const deep = new Set([...DEEP, ...googlers])
   for (let round = 0; round < 12; round++) {
     const dist = bfs(pairs, youNeighbors)
@@ -370,7 +370,7 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
     template: {
       nodes: TEMPLATE_NODES.map((n) => ({ ...n })),
       inRatings: { ...TEMPLATE_IN_RATINGS },
-      pendingRequests: [...PENDING_REQUESTS],
+      pendingRequests: PENDING_REQUESTS.map((p) => ({ ...p })),
     },
     lifeEvents: LIFE_EVENTS.map((e) => ({ ...e })),
   }
@@ -378,6 +378,11 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
 
 function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** Matched but not yet connected (the judge may connect them): kept out of Sergey's reach too. */
+export function suggestedTemplateUids(): string[] {
+  return TEMPLATE_NODES.flatMap((n) => (n.linkStatus === 'suggested' && n.linkedUid ? [n.linkedUid] : []))
 }
 
 export function linkedTemplateUids(): string[] {

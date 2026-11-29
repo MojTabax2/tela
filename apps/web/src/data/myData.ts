@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { ProfileDoc } from '@tela/core'
 import { pullNews, PULL_EVERY_MS } from '../features/news/pull.ts'
 import { watchNews, type StoredNews } from './repos/news.ts'
-import { watchNotifications, type StoredNotification } from './repos/notifications.ts'
+import { watchRequests, type StoredRequest } from './repos/requests.ts'
 import { watchNodes, type StoredNode } from './repos/nodes.ts'
 import { watchProfile } from './repos/profile.ts'
 import { useDb, useSession } from './session.ts'
@@ -15,8 +15,8 @@ interface MyData {
   nodesReady: boolean
   nodes: StoredNode[]
   news: StoredNews[]
-  /** Very big news and reminders (the notification center). */
-  notifications: StoredNotification[]
+  /** Pending connection requests to you (the Inbox). */
+  requests: StoredRequest[]
   /** News Pull in progress: a short status line, or null. */
   pulling: string | null
   error: string | null
@@ -28,7 +28,7 @@ export const useMyData = create<MyData>(() => ({
   nodesReady: false,
   nodes: [],
   news: [],
-  notifications: [],
+  requests: [],
   pulling: null,
   error: null,
 }))
@@ -39,7 +39,7 @@ export function useMyDataSubscription(): void {
   const db = useDb()
   useEffect(() => {
     if (!user) return
-    useMyData.setState({ profileStatus: 'loading', profile: null, nodesReady: false, nodes: [], news: [], notifications: [], error: null })
+    useMyData.setState({ profileStatus: 'loading', profile: null, nodesReady: false, nodes: [], news: [], requests: [], error: null })
     const fail = (error: Error) => {
       console.error('[data]', error)
       useMyData.setState({ profileStatus: 'error', error: error.message })
@@ -47,7 +47,7 @@ export function useMyDataSubscription(): void {
     const offProfile = watchProfile(db, user.uid, (profile) => useMyData.setState({ profileStatus: 'ready', profile }), fail)
     const offNodes = watchNodes(db, user.uid, (nodes) => useMyData.setState({ nodesReady: true, nodes }), fail)
     const offNews = watchNews(db, user.uid, (news) => useMyData.setState({ news }), (e) => console.error('[news]', e))
-    const offNotes = watchNotifications(db, user.uid, (notifications) => useMyData.setState({ notifications }), (e) => console.error('[notifications]', e))
+    const offNotes = watchRequests(db, user.uid, (requests) => useMyData.setState({ requests }), (e) => console.error('[requests]', e))
     return () => {
       offNotes()
       offProfile()

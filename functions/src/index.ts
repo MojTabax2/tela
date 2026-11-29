@@ -19,3 +19,9 @@ export { adjOnNodeWriteDemo, adjOnNodeWriteReal } from "./triggers/adj.ts";
 
 // Scheduled jobs.
 export { dailyReminders } from "./scheduled/reminders.ts";
+
+// G4: connections.
+export { connectV1 } from "./api/connect.ts";
+export { respondV1 } from "./api/respond.ts";
+export { expandV1 } from "./api/expand.ts";
+export { profileOnWriteDemo, profileOnWriteReal } from "./triggers/profile.ts";

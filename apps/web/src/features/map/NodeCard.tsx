@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { StoredNews } from '../../data/repos/news.ts'
 import { Birthdays } from '../news/Events.tsx'
+import { LinkActions } from './LinkActions.tsx'
 import { NewsCard } from '../news/NewsCard.tsx'
 import { Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
@@ -27,10 +28,15 @@ interface Props {
   onEdit: () => void
   onDelete: () => Promise<void>
   onOpen: (id: string) => void
+  /** Connect to the Tela profile this star was matched to; resolves to a short status line. */
+  onConnect?: () => Promise<string>
+  /** Show this person's connections around their star. */
+  onExpand?: () => Promise<void>
+  expanded?: boolean
 }
 
 /** The node card in the HUD panel. Everything here is private to you. */
-export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, onReadNews, isWorkplace = false, onEdit, onDelete, onOpen }: Props) {
+export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, onReadNews, isWorkplace = false, onEdit, onDelete, onOpen, onConnect, onExpand, expanded = false }: Props) {
   const unreadIds = news.filter((n) => !n.item.read).map((n) => n.id)
   const [tab, setTab] = useState<'overview' | 'traits' | 'news'>(unreadIds.length ? 'news' : 'overview')
   // Opening the News tab marks this node's news as read (the star's pulse stops).
@@ -86,7 +92,15 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
       {n.gravityReason && <p className="mt-1 text-[12px] text-ink-2">Gravity, from your notes: {n.gravityReason}</p>}
 
       <Charted completeness={completeness} onEdit={onEdit} />
-
+      {!isWorkplace && !n.publicEntityId && !(n.kind === 'place' && n.type === 'linkedin') && (
+        <LinkActions
+          stored={s}
+          onConnect={onConnect ?? (async () => '')}
+          onExpand={onExpand ?? (async () => undefined)}
+          expanded={expanded}
+          onEdit={onEdit}
+        />
+      )}
 
       <div className="mt-4 mb-2 flex gap-1 border-b border-line">
         {(['overview', 'traits', 'news'] as const).map((t) => (

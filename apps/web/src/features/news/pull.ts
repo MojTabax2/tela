@@ -54,10 +54,19 @@ export async function pullNews(args: {
   // 1. Life events.
   const linked = nodes.filter((n) => n.node.linkStatus === 'confirmed' && n.node.linkedUid)
   const uids = [...new Set(linked.map((n) => n.node.linkedUid!))]
+  const lifeDocs: Array<{ id: string; data: () => unknown }> = []
+  if (uids.length) onProgress?.('Checking what your people posted…')
+  // Seeded public milestones (demo) from people you're linked to…
   for (let i = 0; i < uids.length; i += 30) {
-    onProgress?.('Checking what your people posted…')
     const snap = await getDocs(query(collection(db, 'lifeEvents'), where('public', '==', true), where('uid', 'in', uids.slice(i, i + 30)))).catch(() => null)
-    for (const d of snap?.docs ?? []) {
+    lifeDocs.push(...(snap?.docs ?? []))
+  }
+  // …and news your confirmed connections posted on their profiles (shared with you, live for 2 weeks).
+  const shared = await getDocs(query(collection(db, 'lifeEvents'), where('audience', 'array-contains', uid))).catch(() => null)
+  const since = iso(new Date(today.getTime() - 14 * 86_400_000))
+  lifeDocs.push(...(shared?.docs ?? []).filter((d) => String(d.get('date') ?? '') >= since))
+  {
+    for (const d of lifeDocs) {
       const ev = d.data() as { id?: string; uid: string; daysAgo?: number; date?: string; headline: string; major?: boolean; kind?: string; trait?: Omit<NodeTrait, 'asOf' | 'source'> }
       const stored = linked.find((n) => n.node.linkedUid === ev.uid)
       if (!stored) continue

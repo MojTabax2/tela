@@ -87,8 +87,76 @@ export const ReachV1Response = z.object({
 });
 export type ReachV1Response = z.infer<typeof ReachV1Response>;
 
+/* ---------- G4: connections ---------- */
+
+export const REQUEST_STATUSES = ["pending", "accepted", "declined"] as const;
+
+/**
+ * connectionRequests/{id}: "A has you on their map and wants to connect". Written only by
+ * Functions; readable by `from` and `to`. Carries A's public card so B never reads A's profile.
+ */
+export const ConnectionRequest = z.object({
+  from: z.string(),
+  to: z.string(),
+  fromName: z.string(),
+  fromRole: z.string().optional(),
+  fromCity: z.string().optional(),
+  fromFact: z.string().optional(),
+  /** How A describes B (ConnectionType). Never A's closeness, notes or traits. */
+  connectionType: z.string(),
+  fromNodeId: z.string().optional(),
+  status: z.enum(REQUEST_STATUSES),
+  /** "match": A connected from a "They're on Tela" chip; "backfill": A had you on their map before you joined. */
+  via: z.enum(["match", "backfill"]),
+  createdAt: z.string(),
+});
+export type ConnectionRequest = z.infer<typeof ConnectionRequest>;
+
+export const ConnectV1Request = z.object({ nodeId: z.string().min(1).max(128) });
+export type ConnectV1Request = z.infer<typeof ConnectV1Request>;
+export const ConnectV1Response = z.object({ status: z.enum(["sent", "connected"]) });
+export type ConnectV1Response = z.infer<typeof ConnectV1Response>;
+
+export const RespondV1Request = z.object({ requestId: z.string().min(1).max(200), accept: z.boolean() });
+export type RespondV1Request = z.infer<typeof RespondV1Request>;
+/** On accept: who they are, so the app can offer "Add Jean to your map" pre-filled. */
+export const RespondV1Response = z.object({
+  status: z.enum(REQUEST_STATUSES),
+  person: z.object({ uid: z.string(), firstName: z.string(), lastName: z.string().optional(), role: z.string().optional(), connectionType: z.string() }).optional(),
+});
+export type RespondV1Response = z.infer<typeof RespondV1Response>;
+
+/** A Tela user as someone else may see them: public card only, never values, notes or contacts. */
+export const PublicPersonV1 = z.object({
+  uid: z.string(),
+  name: z.string(),
+  role: z.string().optional(),
+  city: z.string().optional(),
+  bio: z.string().optional(),
+  fact: z.string().optional(),
+  interests: z.array(z.string()).default([]),
+});
+export type PublicPersonV1 = z.infer<typeof PublicPersonV1>;
+
+export const EXPAND_MAX_DEPTH = 3;
+export const ExpandV1Request = z.object({ uid: z.string().min(1).max(128) });
+export type ExpandV1Request = z.infer<typeof ExpandV1Request>;
+export const ExpandV1Response = z.object({
+  person: PublicPersonV1,
+  /** How many confirmed links from you to them (1 = on your map). */
+  depth: z.number().int().min(1).max(EXPAND_MAX_DEPTH),
+  /** Their confirmed Tela connections, each with the band of their link (no values). */
+  connections: z.array(PublicPersonV1.extend({ band: z.enum(["strong", "good", "fair", "weak"]), onYourMap: z.boolean() })),
+  /** Connections not shown (cap). */
+  more: z.number().int(),
+});
+export type ExpandV1Response = z.infer<typeof ExpandV1Response>;
+
 export const CALLABLES = {
   setWorld: "setWorldV1",
   enterDemo: "enterDemoV1",
   reach: "reachV1",
+  connect: "connectV1",
+  respond: "respondV1",
+  expand: "expandV1",
 } as const;

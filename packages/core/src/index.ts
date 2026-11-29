@@ -11,3 +11,5 @@ export * from "./validate.ts";
 export * from "./gravity.ts";
 export * from "./reach.ts";
 export * from "./news.ts";
+export * from "./facts.ts";
+export * from "./invite.ts";

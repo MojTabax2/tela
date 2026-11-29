@@ -47,7 +47,7 @@ export const NewsReview = z.object({
   action: z.enum(NEWS_ACTIONS),
   hasTrait: z.boolean(),
   trait: z.object({
-    text: z.string().max(120),
+    text: z.string().max(100),
     sentiment: z.enum(TRAIT_SENTIMENTS),
     object: z.string().max(60),
     category: z.enum(TRAIT_CATEGORIES),

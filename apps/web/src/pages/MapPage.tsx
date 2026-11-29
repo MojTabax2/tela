@@ -1,22 +1,25 @@
-import { useCallback, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { Crosshair, Hexagon, Lock, UserPlus } from 'lucide-react'
-import { profileCompleteness, reachUnlock, warmUpCandidates, type ChecklistItem, type UnlockState } from '@tela/core'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { ChevronRight, Crosshair, Hexagon, Lock, UserPlus, X } from 'lucide-react'
+import { isPostLive, profileCompleteness, reachUnlock, warmUpCandidates, type ChecklistItem, type UnlockState } from '@tela/core'
 import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
 import { markNewsRead, setSuggestion, type StoredNews } from '../data/repos/news.ts'
 import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
+import { callConnect, callExpand } from '../data/callables.ts'
 import { useDb, useSession } from '../data/session.ts'
 import { ActivityPanel } from '../components/ActivityPanel.tsx'
 import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { relationLabel } from '../features/map/labels.ts'
 import { NodeCard, YouCard } from '../features/map/NodeCard.tsx'
-import { NodeForm } from '../features/map/NodeForm.tsx'
+import { NodeForm, type NodePrefill } from '../features/map/NodeForm.tsx'
+import { OtherCard } from '../features/map/OtherCard.tsx'
+import { KeepCard } from '../features/me/YourNews.tsx'
 import { acceptSuggestion } from '../features/news/accept.ts'
 import { BigNewsList, Birthdays } from '../features/news/Events.tsx'
 import { bigNews } from '../features/news/select.ts'
 import { GraphView } from '../map/GraphView.tsx'
-import { buildGraph, mapAverages, sectorStats, type GNode } from '../map/layout.ts'
+import { buildGraph, mapAverages, sectorStats, withExpansions, type Expansion, type GNode } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
 import { GRAVITY_GRADIENT, SECTOR_STYLE, VALUE_GRADIENT } from '../map/theme.ts'
 
@@ -58,7 +61,7 @@ function Legend({ mode }: { mode: ColorMode }) {
   )
 }
 
-type Panel = { mode: 'feed' } | { mode: 'node'; id: string } | { mode: 'edit'; kind: 'person' | 'place'; id?: string }
+type Panel = { mode: 'feed' } | { mode: 'node'; id: string } | { mode: 'edit'; kind: 'person' | 'place'; id?: string; prefill?: NodePrefill }
 
 /** My Map: the constellation, HUD overlays and the side panel (feed, node card, add/edit). */
 export function MapPage() {
@@ -89,10 +92,43 @@ export function MapPage() {
 
   // /?node=<id> opens that star's card (links from News).
   const [params] = useSearchParams()
+  // An accepted Inbox request arrives here to be added to your map (router state, not the URL).
+  const location = useLocation()
+  const navigate = useNavigate()
+  const addPerson = (location.state as { addPerson?: NodePrefill } | null)?.addPerson
   const [panel, setPanel] = useState<Panel>(() => {
+    if (addPerson) return { mode: 'edit', kind: 'person', prefill: addPerson }
     const id = params.get('node')
     return id ? { mode: 'node', id } : { mode: 'feed' }
   })
+  useEffect(() => {
+    if (addPerson) void navigate(location.pathname, { replace: true, state: null })
+  }, [addPerson, navigate, location.pathname])
+
+  // Expanding people: You > Linus > Grace. Each step adds that person's connections around their star.
+  const [expansions, setExpansions] = useState<Expansion[]>([])
+  const expanded = useMemo(() => withExpansions(graph, expansions), [graph, expansions])
+  const focusIds = useMemo(
+    // The path (you and each opened star) and the latest step's people stay bright.
+    () => (expansions.length ? ['you', ...expansions.map((e) => e.parentId), ...expanded.fit] : undefined),
+    [expansions, expanded.fit],
+  )
+  const expand = async (parentId: string, uid: string) => {
+    const data = await callExpand({ uid })
+    setExpansions((prev) => {
+      // Opening someone from an earlier step replaces the steps after it.
+      const level = parentId.startsWith('x:') ? prev.findIndex((e) => e.data.connections.some((c) => `x:${c.uid}` === parentId)) + 1 : 0
+      return [...prev.slice(0, level), { parentId, uid, data }]
+    })
+  }
+  const otherOf = (id: string) => {
+    for (let i = expansions.length - 1; i >= 0; i--) {
+      const ex = expansions[i]!
+      const c = ex.data.connections.find((x) => `x:${x.uid}` === id)
+      if (c) return { person: c, depth: ex.data.depth + 1, via: ex.data.person.name.split(' ')[0] ?? ex.data.person.name }
+    }
+    return null
+  }
   // Both by default: your line to each star = closeness, the star itself = gravity.
   const [colorMode, setColorMode] = useState<ColorMode>('both')
   const [minValue, setMinValue] = useState(0)
@@ -111,7 +147,8 @@ export function MapPage() {
   const noContact = nodes.filter((s) => s.node.kind === 'person' && s.node.contacts.length === 0)
   const warm = warmUpCandidates(nodes)
   const selectedId = panel.mode === 'node' ? panel.id : panel.mode === 'edit' ? (panel.id ?? null) : null
-  const selected = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined
+  const selected = selectedId ? expanded.graph.nodes.find((n) => n.id === selectedId) : undefined
+  const other = selectedId?.startsWith('x:') ? otherOf(selectedId) : null
   const openNode = (id: string | null) => setPanel(id ? { mode: 'node', id } : { mode: 'feed' })
 
   const empty = nodesReady && nodes.length === 0
@@ -120,7 +157,9 @@ export function MapPage() {
     <div className="grid h-full grid-cols-[1fr_384px] max-lg:grid-cols-1 max-lg:grid-rows-[minmax(420px,1fr)_auto]">
       <section className="sky-bg relative min-h-0 overflow-hidden" aria-label="Your map">
         <GraphView
-          graph={graph}
+          graph={expanded.graph}
+          fitIds={expansions.length ? expanded.fit : undefined}
+          focusIds={focusIds}
           colorMode={colorMode}
           minValue={minValue}
           selectedId={selectedId}
@@ -155,6 +194,23 @@ export function MapPage() {
             your star <b className="text-gold">{profileC.score}% lit</b>
           </div>
         </div>
+
+        {expansions.length > 0 && (
+          <div className="absolute top-[118px] left-5 z-[5] flex items-center gap-1 rounded-full border border-line bg-panel/90 py-1 pr-1 pl-3 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
+            <span className="text-gold">You</span>
+            {expansions.map((e, i) => (
+              <span key={e.uid} className="flex items-center gap-1">
+                <ChevronRight size={11} className="text-ink-3" />
+                <button className="hover:text-ink" onClick={() => setExpansions((prev) => prev.slice(0, i + 1))}>
+                  {e.data.person.name.split(' ')[0]}
+                </button>
+              </span>
+            ))}
+            <button className="ml-1 rounded-full p-1 text-ink-3 hover:bg-white/10 hover:text-ink" onClick={() => setExpansions([])} aria-label="Close connections">
+              <X size={12} />
+            </button>
+          </div>
+        )}
 
         <div className="absolute top-3 right-4 z-[5] flex flex-wrap justify-end gap-2">
           <div className="seg" role="group" aria-label="Map mode">
@@ -247,6 +303,11 @@ export function MapPage() {
                 onOpen={openNode}
                 onAddPerson={() => setPanel({ mode: 'edit', kind: 'person' })}
               />
+              {(profile?.posts ?? [])
+                .filter((p) => !isPostLive(p))
+                .map((p) => (
+                  <KeepCard key={p.id} post={p} />
+                ))}
               <section>
                 <h2 className="hud-label mb-2">Events</h2>
                 <div className="space-y-2">
@@ -268,7 +329,18 @@ export function MapPage() {
             </div>
           )}
           {panel.mode === 'node' && panel.id === 'you' && <YouCard profile={profile} />}
-          {panel.mode === 'node' && panel.id !== 'you' && selected && (
+          {panel.mode === 'node' && other && (
+            <OtherCard
+              key={selectedId}
+              person={other.person}
+              depth={other.depth}
+              via={other.via}
+              band={other.person.band}
+              expanded={expansions.some((e) => e.parentId === selectedId)}
+              onExpand={() => expand(selectedId!, other.person.uid)}
+            />
+          )}
+          {panel.mode === 'node' && panel.id !== 'you' && !other && selected && (
             <NodeCard
               key={selected.id}
               node={selected}
@@ -282,6 +354,15 @@ export function MapPage() {
                 if (uid) await setSuggestion(db, uid, item.id, 'dismissed')
               }}
               isWorkplace={!!profile?.workNodeId && profile.workNodeId === selected.id}
+              expanded={expansions[0]?.parentId === selected.id}
+              onExpand={async () => {
+                const u = selected.stored?.node.linkedUid
+                if (u) await expand(selected.id, u)
+              }}
+              onConnect={async () => {
+                const r = await callConnect({ nodeId: selected.id })
+                return r.status === 'connected' ? `Connected. ${selected.name.split(' ')[0]} is linked to your map now.` : 'Request sent.'
+              }}
               onOpen={openNode}
               onEdit={() => setPanel({ mode: 'edit', kind: selected.kind === 'place' ? 'place' : 'person', id: selected.id })}
               onDelete={async () => {
@@ -292,11 +373,12 @@ export function MapPage() {
               }}
             />
           )}
-          {panel.mode === 'node' && panel.id !== 'you' && !selected && <p className="text-[12.5px] text-ink-3">This star is gone.</p>}
+          {panel.mode === 'node' && panel.id !== 'you' && !selected && !other && <p className="text-[12.5px] text-ink-3">This star is gone.</p>}
           {panel.mode === 'edit' && (
             <NodeForm
               key={`${panel.kind}:${panel.id ?? 'new'}`}
               kind={panel.kind}
+              prefill={panel.prefill}
               existing={panel.id ? nodes.find((n) => n.id === panel.id) : undefined}
               places={places.filter((p) => p.id !== panel.id)}
               onSaved={(id) => setPanel({ mode: 'node', id })}
@@ -396,6 +478,16 @@ function UnlockRow({ ok, label, have }: { ok: boolean; label: string; have: stri
 
 function Tip({ n }: { n: GNode }) {
   if (n.kind === 'you') return <div className="font-semibold">You</div>
+  if (n.kind === 'other') {
+    return (
+      <div>
+        <div className="font-semibold">
+          {n.name} <span className="member ml-1">ON TELA</span>
+        </div>
+        <div className="font-mono text-[10.5px] tracking-[0.08em] text-ink-3 uppercase">{n.depth === 2 ? '2nd' : '3rd'} degree · click for their card</div>
+      </div>
+    )
+  }
   return (
     <div>
       <div className="font-semibold">

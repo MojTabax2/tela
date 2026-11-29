@@ -41,9 +41,19 @@ const PERSON_TYPES = CONNECTION_TYPES.filter((t) => t !== 'linkedin')
 const PLACE_KINDS = PLACE_TYPES.filter((t) => t !== 'linkedin')
 const PLACE_PRIOR = 5
 
+export interface NodePrefill {
+  firstName: string
+  lastName?: string | undefined
+  role?: string | undefined
+  type: ConnectionType
+  linkedUid: string
+}
+
 interface Props {
   kind: 'person' | 'place'
   existing?: StoredNode | undefined
+  /** A new person you just connected with (an accepted Inbox request): linked to their profile. */
+  prefill?: NodePrefill | undefined
   places: StoredNode[]
   onSaved: (id: string) => void
   onCancel: () => void
@@ -54,26 +64,27 @@ interface Props {
  * refined from your notes; traits are structured privately. AI never shows errors here:
  * if it can't help, the form simply works without it.
  */
-export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
+export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel }: Props) {
   const db = useDb()
   const uid = useSession((s) => s.user?.uid)
   const e = existing?.node
   const person = e?.kind === 'person' ? e : undefined
   const placeNode = e?.kind === 'place' ? e : undefined
+  const pre = e ? undefined : prefill
 
-  const [firstName, setFirstName] = useState(person?.firstName ?? '')
-  const [lastName, setLastName] = useState(person?.lastName ?? '')
+  const [firstName, setFirstName] = useState(person?.firstName ?? pre?.firstName ?? '')
+  const [lastName, setLastName] = useState(person?.lastName ?? pre?.lastName ?? '')
   const [placeName, setPlaceName] = useState(placeNode?.name ?? '')
-  const [ptype, setPtype] = useState<ConnectionType>(person?.type ?? 'friend')
+  const [ptype, setPtype] = useState<ConnectionType>(person?.type ?? pre?.type ?? 'friend')
   const [subtype, setSubtype] = useState<FamilySubtype>(person?.subtype ?? 'parent')
   const [placeType, setPlaceType] = useState<PlaceType>(placeNode?.type ?? 'work')
   const [placeId, setPlaceId] = useState(person?.placeId ?? '')
-  const [value, setValue] = useState(e?.value ?? (kind === 'person' ? valuePrior('friend') : PLACE_PRIOR))
+  const [value, setValue] = useState(e?.value ?? (kind === 'person' ? valuePrior(pre?.type ?? 'friend') : PLACE_PRIOR))
   /** Set when you move the slider yourself; suggestions never override you. */
   const [valueTouched, setValueTouched] = useState(!!e)
   const [valueReason, setValueReason] = useState(e?.valueReason)
   const [suggestion, setSuggestion] = useState<AiResult<ValueSuggestion> | null>(null)
-  const [role, setRole] = useState(person?.role ?? '')
+  const [role, setRole] = useState(person?.role ?? pre?.role ?? '')
   /** Gravity stays unrated (undefined) until you or the quiet suggestion set it. */
   const [gravity, setGravity] = useState<number | undefined>(e?.gravity)
   const [gravityTouched, setGravityTouched] = useState(e?.gravity != null)
@@ -234,11 +245,11 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
       traits,
       socials: v.socials,
       newsPull,
-      linkStatus: e?.linkStatus ?? 'none',
-      linkedUid: e?.linkedUid,
+      linkStatus: e?.linkStatus ?? (pre ? 'confirmed' : 'none'),
+      linkedUid: e?.linkedUid ?? pre?.linkedUid,
       publicEntityId: e?.publicEntityId,
       hidden: e?.hidden ?? false,
-      source: e?.source ?? 'manual',
+      source: e?.source ?? (pre ? 'backfill' : 'manual'),
     }
     const candidate =
       kind === 'person'
@@ -392,10 +403,12 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
               />
             </Field>
           </div>
-          <p className={`-mt-1 text-[12px] ${hasContact ? 'text-ink-3' : 'text-gold'}`}>
-            {hasContact
-              ? `Private to you. If ${first} joins Tela, this is how you'll be connected.`
-              : `Add at least one. It's how Tela connects you when ${first} joins.`}
+          <p className={`-mt-1 text-[12px] ${hasContact || pre || e?.linkStatus === 'confirmed' ? 'text-ink-3' : 'text-gold'}`}>
+            {pre || e?.linkStatus === 'confirmed'
+              ? `Private to you. You're already connected with ${first} on Tela; this is for invites and reminders.`
+              : hasContact
+                ? `Private to you. If ${first} joins Tela, this is how you'll be connected.`
+                : `Add at least one. It's how Tela connects you when ${first} joins.`}
           </p>
         </div>
       )}
@@ -513,7 +526,7 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
                 }
               }}
               placeholder="Loves blue hydrangeas"
-              maxLength={200}
+              maxLength={100}
             />
             <button type="button" className="btn btn-ghost" onClick={() => void addTrait()} aria-label="Add trait">
               <Plus size={14} />

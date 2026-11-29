@@ -95,13 +95,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Tela life events (milestones people post). Only public ones are readable by everyone in
-    // the world; written server-side (the demo seed today; a posting callable later).
+    // Tela life events: seeded public milestones (demo), and the news people post on their own
+    // profile, readable by their confirmed connections (`audience`, kept by Functions).
     match /lifeEvents/{eventId} {
-      allow read: if inWorld() && resource.data.get('public', false) == true;
+      allow read: if inWorld()
+        && (resource.data.get('public', false) == true || request.auth.uid in resource.data.get('audience', []));
       allow write: if false;
     }
 
-    // Everything else (adj, idx, shadowIdx, crushes, fcmTokens, ...) is server-only and denied by default.
+    // Everything else (adj, idx, shadowIdx, _server, crushes, fcmTokens, ...) is server-only and denied by default.
   }
 }

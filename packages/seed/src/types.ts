@@ -58,7 +58,7 @@ export interface DemoTemplate {
   /** How each linked template neighbour rates "you" (the in-edges of your first hop). */
   inRatings: Record<string, number>
   /** Synthetic users who "already have you on their map" (G4 backfill inbox). */
-  pendingRequests: string[]
+  pendingRequests: Array<{ uid: string; type: string }>
 }
 
 export interface DemoWorld {

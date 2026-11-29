@@ -9,12 +9,16 @@ import {
   checkOptionalName,
   checkPhone,
   FACT_MAX,
+  FINDABLE_FIELDS,
   formatPhone,
+  isFindable,
   isValidDob,
   ProfileDetails,
   profileCompleteness,
   profileNameParts,
   reachUnlock,
+  type FindableField,
+  type NodeTrait,
   type ProfileDoc,
   type Social,
 } from '@tela/core'
@@ -22,7 +26,7 @@ import { runAi } from '../ai/index.ts'
 import { setAiInsights, useAiInsights } from '../ai/insights.ts'
 import { structureTraitTask } from '../ai/tasks/structureTrait.ts'
 import { useMyData } from '../data/myData.ts'
-import { saveProfileDetails, type WorkplaceAction } from '../data/repos/profile.ts'
+import { saveProfileDetails, setFindable, type WorkplaceAction } from '../data/repos/profile.ts'
 import { callEnterDemo } from '../data/callables.ts'
 import { switchWorld, useDb, useSession } from '../data/session.ts'
 import { DEMO_WORLD_ENABLED } from '../firebase/config.ts'
@@ -30,6 +34,8 @@ import { LOCAL_COUNTRY } from '../lib/locale.ts'
 import { ActivityPanel } from '../components/ActivityPanel.tsx'
 import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { SocialsEditor } from '../components/SocialsEditor.tsx'
+import { TraitsEditor } from '../components/TraitsEditor.tsx'
+import { YourNews } from '../features/me/YourNews.tsx'
 import { cleanSocials } from '../lib/socials.ts'
 
 /**
@@ -71,6 +77,11 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
   const [school, setSchool] = useState(profile?.school ?? '')
   const [bio, setBio] = useState(profile?.bio ?? '')
   const [interests, setInterests] = useState<string[]>(profile?.interests ?? [])
+  // Your traits follow the saved profile (e.g. one kept from your news) until you edit them here.
+  const [traitEdits, setTraitEdits] = useState<NodeTrait[] | null>(null)
+  const traits = traitEdits ?? profile?.traits ?? []
+  const setTraits = (next: NodeTrait[] | ((prev: NodeTrait[]) => NodeTrait[])) =>
+    setTraitEdits((prev) => (typeof next === 'function' ? next(prev ?? useMyData.getState().profile?.traits ?? []) : next))
   const [interestDraft, setInterestDraft] = useState('')
   const [socials, setSocials] = useState<Social[]>(profile?.socials?.length ? profile.socials : [{ platform: 'Instagram', handle: '' }])
   const [errors, setErrors] = useState<Err>({})
@@ -99,6 +110,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
     school,
     bio,
     interests,
+    traits,
     socials: socials.filter((s) => s.handle.trim()),
   }
   const c = profileCompleteness(draft)
@@ -165,6 +177,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
       school: school.trim() || undefined,
       bio: bio.trim() || undefined,
       interests,
+      traits,
     })
     if (!details.success) return setError(details.error.issues.map((i) => i.message).join(' · '))
     const factChanged = fact.trim() !== profile?.fact?.text
@@ -179,6 +192,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
         action,
       )
       setPhones(phoneValues.map(formatPhone))
+      setTraitEdits(null)
       if (cityValue) setCity(cityValue)
       setSaved(
         action.kind === 'create'
@@ -213,6 +227,8 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-5 py-8 lg:grid-cols-[1fr_340px]">
+      <div className="space-y-4">
+      <YourNews />
       <form onSubmit={onSave} className="space-y-4" noValidate>
         <section className="card p-5">
           <p className="hud-label">Your profile</p>
@@ -266,6 +282,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
         <section className="card p-5">
           <p className="hud-label">How people find you · private</p>
           <p className="mt-1 text-[12.5px] text-ink-3">Never shown to anyone. Tela uses these only to recognize you when someone who knows you adds them.</p>
+          <Findability />
           <div className="mt-3 grid gap-x-3 sm:grid-cols-2">
             <F id="email" label="Email" hint={profile?.emailVerified ? '✓ verified' : 'primary'} done>
               <input id="email" className="input opacity-80" value={profile?.email ?? ''} readOnly />
@@ -358,6 +375,9 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
               ))}
             </div>
           </F>
+          <F id="traits" label="Your traits" hint="one-liners, 100 characters">
+            <TraitsEditor value={traits} onChange={setTraits} personName={firstName || 'me'} placeholder="Runs a supper club; allergic to cats" />
+          </F>
         </section>
 
         <div className="sticky bottom-3 z-10 flex items-center gap-3 rounded-xl border border-line-2 bg-panel/95 p-3 backdrop-blur">
@@ -371,6 +391,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
           {error && <span className="ml-auto text-[12.5px] text-coral">{error}</span>}
         </div>
       </form>
+      </div>
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
         <section className="card p-5">
@@ -566,5 +587,29 @@ function Toggle({ label, hint, checked, disabled, onChange }: { label: string; h
       </span>
       <input type="checkbox" className="mt-1 h-4 w-4 flex-none accent-[var(--color-gold)]" checked={checked} disabled={disabled} onChange={onChange} />
     </label>
+  )
+}
+
+/** Which details people who already know you can find you by (matching). Saved right away. */
+function Findability() {
+  const db = useDb()
+  const uid = useSession((s) => s.user?.uid)
+  const profile = useMyData((s) => s.profile)
+  const labels: Record<FindableField, string> = { email: 'Emails', phone: 'Phones', socials: 'Socials', dob: 'Birthday' }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px]">
+      <span className="text-ink-3">Find me by:</span>
+      {FINDABLE_FIELDS.map((f) => (
+        <label key={f} className="flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            className="accent-[var(--color-gold)]"
+            checked={isFindable(profile, f)}
+            onChange={(e) => uid && void setFindable(db, uid, { ...profile?.findable, [f]: e.target.checked })}
+          />
+          {labels[f]}
+        </label>
+      ))}
+    </div>
   )
 }

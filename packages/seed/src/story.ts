@@ -229,6 +229,8 @@ export const TEMPLATE_NODES: readonly TemplateNode[] = [
   person({ id: 't-fernando', firstName: 'Fernando', lastName: 'Hamilton', type: 'coworker', value: 6, placeId: 't-northwind', role: 'Senior software engineer', contacts: [email('fernando', 'northwindlabs.example')], ...linked('demo-fernando-hamilton') }),
   person({ id: 't-sophie', firstName: 'Sophie', lastName: 'Kahn', type: 'coworker', value: 5.5, placeId: 't-northwind', role: 'Product designer', contacts: [email('sophie', 'northwindlabs.example')], ...linked('demo-sophie-kahn') }),
   person({ id: 't-daphne', firstName: 'Daphne', lastName: 'Tesler', type: 'coworker', value: 5, placeId: 't-northwind', role: 'Engineering manager' }),
+  // Matched to a Tela profile but not connected yet: the "They're on Tela" chip.
+  person({ id: 't-bob', firstName: 'Bob', lastName: 'Moler', type: 'coworker', value: 5, placeId: 't-northwind', role: 'Data scientist', contacts: [email('bob.moler', 'northwindlabs.example')], linkStatus: 'suggested', linkedUid: 'demo-bob-moler' }),
   person({ id: 't-mary', firstName: 'Mary', lastName: 'Sutherland', type: 'mentor', value: 6.5, gravity: 7.5, role: 'VP of Engineering at Stripe', description: 'Mentored you through your first manager year.', contacts: [email('mary.s', 'gmail.example')], ...linked('demo-mary-sutherland') }),
   person({ id: 't-raj', firstName: 'Raj', lastName: 'Booth', type: 'client', value: 4, role: 'Operations lead at Copperleaf Pay', contacts: [email('raj', 'copperleafpay.example')], ...linked('demo-raj-booth') }),
   // community
@@ -261,4 +263,10 @@ export const TEMPLATE_IN_RATINGS: Readonly<Record<string, number>> = {
   'demo-shafi-conway': 2,
 }
 
-export const PENDING_REQUESTS = ['demo-jean-postel', 'demo-ivan-goldberg', 'demo-lynn-backus', 'demo-karen-metcalfe'] as const
+/** Tela users who already have "you" on their map (the Inbox on entry), and how they describe you. */
+export const PENDING_REQUESTS = [
+  { uid: 'demo-jean-postel', type: 'coworker' },
+  { uid: 'demo-ivan-goldberg', type: 'friend' },
+  { uid: 'demo-lynn-backus', type: 'mentor' },
+  { uid: 'demo-karen-metcalfe', type: 'acquaintance' },
+] as const

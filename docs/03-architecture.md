@@ -166,7 +166,7 @@ export async function runTask<T>(task: Task<T>, input: TaskInput): Promise<Resul
 
 **Normalization (shared code):** emails are lowercased (Gmail: dots and `+tags` removed) · phones → E.164 with the user's region · socials → `platform:handle` (strip `@`, URLs, case) · names → NFKD, no diacritics, lowercase, sorted tokens · DOB → `YYYY-MM-DD`.
 
-**Blind index:** `hmac = HMAC-SHA256(pepper, kind + ":" + normalized)`. The pepper lives in Secret Manager, so only Functions can compute these. That stops anyone from brute-forcing hashed phone numbers out of a leaked index.
+**Blind index:** `hmac = HMAC-SHA256(pepper, kind + ":" + normalized)`. The pepper is per world, in a server-only document (`_server/pepper`, rules deny every client; moving it to Secret Manager later changes one file), so only Functions can compute these. That stops anyone from brute-forcing hashed phone numbers out of a leaked index.
 - `idx/` holds only **findable** profile facts.
 - `shadowIdx/` holds the facts on nodes in people's maps (needed for sign-up backfill and non-user Reach targets). It's never exposed.
 
