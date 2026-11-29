@@ -10,6 +10,9 @@ Each user owns a **private, weighted map** of their relationships. Nodes are **p
 
 ### M1 — Sign-up & profile
 - Fields: name, date of birth, contact info (multiple emails and phones), social handles (multiple), optional photo.
+- **Profile gate:** nobody enters or explores the map until four things are filled in: **name, date of birth, one email, and one interesting fact about yourself**. Until then the app shows only onboarding (no Map, Reach, News or Inbox), and the server refuses map writes and network features too (03-architecture §2).
+  - Google sign-in pre-fills the name and a verified email. A typed email counts for the gate, but it's used for matching only after a one-click verification.
+  - The interesting fact becomes the first trait on your own node, structured **on-device**: the first hybrid-AI moment in the product. It's shown to confirmed connections (you can hide it), and Reach intro drafts can use it as an opener.
 - **Findability toggles per field** (e.g. findable by email and Instagram, but not by phone or DOB). Only findable fields enter the matching index.
 - On sign-up, Tela runs **backfill matching** (M4). Any existing user or org map that already contains "you" with ≥4 matching facts creates a **faint connection** in your inbox to approve, edit and value.
 
@@ -45,7 +48,9 @@ Each user owns a **private, weighted map** of their relationships. Nodes are **p
 
 ### M7 — News Pull
 - Runs for nodes with the **toggle on** or **value ≥ 8**. Looks for news: job changes, launches, weddings, babies, moves, awards, press.
-- Results are ranked by importance and personal relevance. Important items trigger a **notification**.
+- **News lives on its node.** Most items show up as a notification badge on that person or place (on the map and in the node card's News tab), not in the app-wide notification center.
+- **Only very big news is pushed app-wide** (notification center + push): engagement or wedding, a birth, a death, a move to another city, a new job or company, a founding, acquisition or IPO, a major award. Everything else stays on the node.
+- **News becomes suggested traits.** Each item is reviewed for lasting facts about the node and offered as a dated trait to accept, edit or dismiss. *"Ellen announces she's moving to Florida"* → suggested trait **"Ellen lives in Florida as of 11/28/2026"** (dated by the news, linked to its source). Accepting a newer fact of the same kind (where they live, where they work) keeps the old one as history ("lived in Boston until 11/28/2026"). The review runs on-device, because it reads your private notes on that person.
 - *Sources (realistic):* Google Search grounding through Firebase AI Logic (public web, including public posts Google indexes), the org's website and socials, and **Tela life events** (users post "got engaged", "new job", which flows to their approved connections; the most reliable source for "friend got married").
 
 ### M8 — LinkedIn branch
@@ -88,7 +93,7 @@ Each user owns a **private, weighted map** of their relationships. Nodes are **p
 
 | Priority | In the demo |
 |---|---|
-| **P0 (must)** | Auth + onboarding with findability toggles · add person/place with traits · AI value suggestion (on-device) · **map** with value colors and profile-node styling · identity match → faint connection → approve · **Reach** with top-3 routes and explanations · on-device intro draft · News Pull (grounded cloud search → on-device relevance against traits) · birthday reminders with on-device gift ideas · privacy router + inference badge · seeded demo world · hosted on Firebase |
+| **P0 (must)** | Auth + **onboarding gate** (name, DOB, email, one interesting fact) with findability toggles · add person/place with traits · AI value suggestion (on-device) · **map** with value colors and profile-node styling · identity match → faint connection → approve · **Reach** with top-3 routes and explanations · on-device intro draft · News Pull (grounded cloud search → on-device relevance against traits → **news badge on the node**, big news pushed, **dated trait suggestions**) · birthday reminders with on-device gift ideas · privacy router + inference badge · seeded demo world · hosted on Firebase |
 | **P1 (should)** | Expand a profile node's map (3 degrees) · LinkedIn CSV import → LinkedIn node · sign-up backfill of faint connections · crush matching · web push (FCM) · natural-language quick add ("met Dean at DevFest, hates spiders" → filled form, on-device) |
 | **P2 (roadmap slide)** | True nightly server pull · Mother's/Father's Day by locale · life-event posting · Spanner Graph backend for scale · Android/iOS apps |
 

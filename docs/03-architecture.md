@@ -50,7 +50,9 @@ tela/                              npm workspaces
 
 ```
 users/{uid}                         owner rw · public subset via callable only
-  name, photoURL, dob, contacts[{kind:email|phone, value}], socials[{platform, handle}]
+  name, photoURL, dob, contacts[{kind:email|phone, value, verified}], socials[{platform, handle}]
+  fact: { text, sentiment, object, category, visible: true }   ← the one interesting fact (profile gate)
+  onboarded: bool   ← rules allow true only when name, dob, ≥1 email and fact are valid
   findable: { email0: true, phone0: false, instagram: true, dob: false, ... }
   settings: { appearInReach: true, reminderMinValue: 7, locale: "en-US", tz }
   lastNewsPullAt
@@ -58,7 +60,9 @@ users/{uid}                         owner rw · public subset via callable only
 users/{uid}/nodes/{nodeId}          owner rw ONLY
   kind: person|place, name, type (+subtype), value (0.5–10), newsPull: bool
   contacts[], socials[], dob?, website?          ← "facts" used for matching
-  description, traits[{text, sentiment, object, category}]   ← PRIVATE, never leaves owner
+  description, traits[{text, sentiment, object, category, asOf?, until?, source?}]   ← PRIVATE, never leaves owner
+                    (asOf/until: dated facts such as "lives in Florida"; source: manual | news URL | life event)
+  newsUnread: int   (badge on the node; cleared when its News tab is opened)
   placeId?          (person attached through a place)
   linkedUid?, linkStatus: none|suggested|faint|confirmed
   publicEntityId?   (this node is a known public figure or org, see entities/)
@@ -71,7 +75,8 @@ edges/{minUid_maxUid}               readable by the two participants
 connectionRequests/{id}             readable by from/to
   from, to, fromNodeId, connectionType, status: pending|accepted|declined
 
-users/{uid}/news/{id}               owner rw: headline, url, date, category, importance, why, action, nodeId, source
+users/{uid}/news/{id}               owner rw: headline, url, date, category, importance, major, why, action, nodeId, source,
+                                    suggestedTrait?{text, sentiment, object, category, asOf}, suggestion: pending|accepted|dismissed
 users/{uid}/notifications/{id}      owner r: kind (reminder|news|request|crush), payload, readAt
 
 entities/{id}                       signed-in read · admin/seed write
@@ -87,6 +92,15 @@ fcmTokens/{uid}
 ```
 
 **Rules principle:** a user can read and write only `users/{self}/**`, their `edges`, and their `connectionRequests`. Everything about other people comes through callables that enforce visibility.
+
+**Profile gate (enforced twice):**
+- **Client:** the shell routes every signed-in session to `/onboarding` until `users/{uid}.onboarded` is true.
+- **Server:**
+  - Rules validate the profile write: `onboarded == true` is accepted only with a non-empty name, a `YYYY-MM-DD` DOB, at least one email, and a fact of 3–200 characters.
+  - Writes under `users/{uid}/nodes` require `get(users/{uid}).data.onboarded == true`, at the cost of one extra read per node write.
+  - Callables that touch the network (`reach`, `searchToAdd`, `expandProfile`, crush) re-check the profile and refuse with `failed-precondition` when it's incomplete.
+- `completeOnboarding` runs once on the first `onboarded` write. It does the sign-up backfill (§4).
+- Each world has its own profile. The first entry into Demo mode shows the same onboarding form, pre-filled from your real profile, so the gate behaves the same in both worlds.
 
 ## 3. The hybrid AI layer: the "privacy router" (judging criterion 1)
 
@@ -130,7 +144,9 @@ export async function runTask<T>(task: Task<T>, input: TaskInput): Promise<Resul
 | **Suggest a value** | T1 | on-device | `{delta, reason}` → prior ± delta |
 | **Smart add**: free text → form ("met Dean at DevFest, hates spiders, works at Acme") | T1 | on-device (no cloud fallback for free text; falls back to the manual form) | person + place + traits JSON |
 | **News search** for a node | T0 | cloud + Google Search grounding | `[{headline, url, date, category, confidence}]` + grounding sources |
-| **News relevance & action** (does this matter to me, given my traits and notes?) | T1 | on-device → pseudonymized cloud | `{importance 1–5, why, action: congratulate\|gift\|reach_out\|ignore}` |
+| **News relevance & action** (does this matter to me, given my traits and notes?) | T1 | on-device → pseudonymized cloud | `{importance 1–5, major: bool, why, action: congratulate\|gift\|reach_out\|ignore}` |
+| **Trait from news** (a lasting fact? does it replace an existing one?) | T1 | on-device → pseudonymized cloud | `{trait: {text, sentiment: fact, object, category, asOf} \| null, supersedes?: traitIndex}` |
+| **Structure my interesting fact** (onboarding) | T1 | on-device → pseudonymized cloud | `{sentiment, object, category}` |
 | **Gift / gesture ideas** for reminders | T1 | on-device → pseudonymized cloud | 3 ideas with reasoning, from traits |
 | **Draft my ask** (Reach intro message) | T1 | on-device → placeholder cloud | message using `[ME] [ASK] [TARGET]`, filled in locally |
 | **Summarize a news article** | T0 | `PREFER_ON_DEVICE` | 1–2 lines |
@@ -171,9 +187,13 @@ export async function runTask<T>(task: Task<T>, input: TaskInput): Promise<Resul
 
 1. **Select:** nodes with `newsPull` on, or value ≥ 8, not pulled in the last 20h. Max 10 per run (round-robin), to respect free-tier rate limits.
 2. **Search (T0, cloud, grounded):** "Recent news (last 30 days) about *{name}*, *{org / city / website}*…" → JSON list + grounding sources. Only public disambiguators go into the prompt, never traits.
-3. **Relevance (T1, on-device):** for each item, with private context (type, traits, description) → importance, why, action.
-4. **Store + dedupe** by URL hash in `users/{uid}/news`. Importance ≥ 4 → notification (in-app + push).
-5. **Tela life events (P2):** users post milestones, which fan out to confirmed connections. This is the reliable source for "friend got married".
+3. **Relevance (T1, on-device):** for each item, with private context (type, traits, description) → importance, `major`, why, action. `major` is reserved for very big life or org events: engagement or wedding, birth, death, moving city, new job or company, founding, acquisition or IPO, major award.
+4. **Trait suggestion (T1, on-device):** the same item plus the node's current dated traits → at most one suggested trait, dated by the news (`asOf` = the item's date, not today), and whether it supersedes an existing trait. "Ellen is moving to Florida" → `Ellen lives in Florida` · `asOf 2026-11-28` · supersedes "lives in Boston". Accepting writes the trait with `source` = the URL and sets `until` on the superseded one. Nothing is added without a tap.
+5. **Store + deliver:** dedupe by URL hash in `users/{uid}/news`, then increment the node's `newsUnread`.
+   - **Default:** the item lives on the node only (badge on the map, the node card's News tab, a trait suggestion there).
+   - **`major`:** also a notification (in-app + FCM push).
+   - On the map, a node with unread news gets a small pulse, not a toast.
+6. **Tela life events (P2):** users post milestones, which fan out to confirmed connections. This is the reliable source for "friend got married". They go through steps 3–5 exactly like web news.
 
 ## 7. Reminders
 

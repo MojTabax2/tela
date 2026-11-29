@@ -49,34 +49,47 @@ The Firestore emulator serves both `(default)` and `demo`, but it doesn't apply 
 
 ## 2. The Firebase project
 
-### Done (Nov 28)
-- [x] Project created (`tela-be8bc`), on **Blaze**. CLI logged in. `prod` alias in `.firebaserc`
-- [x] Web app "Tela Web" registered. Its config is in `apps/web/.env.production.local` (gitignored), including the reCAPTCHA v3 site key
-- [x] Authentication (Google + Anonymous), AI Logic (Gemini Developer API)
+### Status (Nov 28)
+- [x] Project `tela-be8bc` on **Blaze**. CLI logged in. `prod` alias in `.firebaserc`
+- [x] Web app "Tela Web" registered. Its config is in `apps/web/.env.production.local` (gitignored)
+- [x] Authentication (Google + Anonymous), AI Logic (Gemini Developer API, **App Check enforced**)
+- [x] App Check: Tela Web registered with **Fraud Defense** (formerly reCAPTCHA Enterprise). The site key is in `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`; the key allows `tela-be8bc.web.app`, `tela-be8bc.firebaseapp.com` and `localhost` (score-based)
 - [x] Firestore **`(default)`** and **`demo`**, both Standard edition in `nam5`. Rules and indexes deployed to both
-- [x] Hosting deployed: https://tela-be8bc.web.app
+- [x] Functions deployed (`setWorldV1`), container-image cleanup policy set (images older than 1 day are deleted)
+- [x] Hosting deployed: https://tela-be8bc.web.app (`index.html` is `no-cache`, so deploys show up immediately)
+- [ ] Signed-in check on the live site in a normal browser (see "Live check" below)
 - Note: a third database, `tela` (empty, `nam5`), was created by mistake in the console. Nothing uses it; delete it any time in Firestore → Databases
 
-### Still open (console only)
-1. **Cloud Build roles.** Workspace organizations block the automatic Editor grant to the default compute service account, so Functions fail to build ("missing permission on the build service account"). Grant three roles to `550146845284-compute@developer.gserviceaccount.com`: Cloud Build Service Account (to build), Firebase Authentication Admin (`setWorldV1` sets the world claim), Cloud Datastore User (Functions read and write Firestore). With gcloud, always naming the project (the machine's gcloud default is another project):
-   ```powershell
-   gcloud auth login
-   ```
+### The project lives in a Workspace organization: what that changes
+Workspace orgs are "secure by default", which changed two Firebase defaults. Both are handled:
+
+1. **No automatic Editor role for the default compute service account**, so Functions failed to build. Granted to `550146845284-compute@developer.gserviceaccount.com`: Cloud Build Service Account (build), Firebase Authentication Admin (`setWorldV1` sets the world claim), Cloud Datastore User (Functions use Firestore):
    ```powershell
    foreach ($role in "roles/cloudbuild.builds.builder","roles/firebaseauth.admin","roles/datastore.user") { gcloud projects add-iam-policy-binding tela-be8bc --member="serviceAccount:550146845284-compute@developer.gserviceaccount.com" --role=$role --condition=None }
    ```
-   Or in the console: IAM & Admin → IAM (project `tela-be8bc`) → Grant access → that principal → the three roles.
-2. **App Check registration.** The token exchange answers "App not registered" for `Tela Web`. Firebase console → App Check → Apps → Tela Web → **reCAPTCHA** (v3, not Enterprise) → paste the reCAPTCHA **secret key** → Save. Leave enforcement off until the Monitoring tab shows verified requests.
+2. **Domain restricted sharing** (`iam.allowedPolicyMemberDomains`) blocks the public invoker grant Firebase normally adds to callables, so they answered 403 before running. Fix: `scripts/open-callables.mjs` turns off Cloud Run's invoker IAM check on functions labeled `deployment-callable=true` only. Each callable still checks Firebase Auth and App Check itself. It runs automatically as the Functions `postdeploy` hook, so **deploying Functions needs `gcloud` signed in** (`gcloud auth login`). This machine's gcloud default project is another project, so the script always passes `--project`. By hand:
+   ```powershell
+   node scripts/open-callables.mjs tela-be8bc
+   ```
+   Event-triggered and scheduled functions (G1+) keep their IAM check on purpose.
+
+### App Check notes
+- Fraud Defense pricing: free up to 10,000 assessments per month per organization, then a flat $8 up to 100,000. App Check creates one assessment per token refresh (about twice an hour per active browser), so a hackathon audience stays far inside the free tier. ([billing](https://docs.cloud.google.com/recaptcha/docs/billing-information), [tiers](https://docs.cloud.google.com/recaptcha/docs/compare-tiers))
+- Automated browsers score as bots and get "App attestation failed". That's expected, not a bug. To test from automation or from `npm run dev` against the real project, register a **debug token** (App Check → Apps → Tela Web → ⋮ → Manage debug tokens). Dev builds print one in the console.
+- AI Logic enforces App Check, so AI calls from a browser that fails attestation fail too.
+
+### Live check (a minute, in your normal browser)
+1. Open https://tela-be8bc.web.app → Continue with Google.
+2. Me → type a name → Save.
+3. Turn on Demo mode (the page reloads) → save a different name → turn it off again (your first name is back).
+4. Open `/dev/ai` → run the hello task (and the private task if on-device AI is enabled).
 
 ### Console steps (reference: how the project was set up)
-1. **Authentication** → Get started → enable **Google** and **Anonymous**. *(Until then, sign-in shows `auth/configuration-not-found`.)*
-2. **Firestore Database** → Create database → **Production mode**, location **`nam5` (United States)** unless you want somewhere closer. The location is permanent.
-3. **AI Logic** → Get started → **Gemini Developer API** (works on Spark). If it offers to enforce App Check, skip enforcement until step 4 is done.
-4. **App Check** (free option on Spark):
-   - Create a **reCAPTCHA v3** key at https://www.google.com/recaptcha/admin for domains `tela-be8bc.web.app`, `tela-be8bc.firebaseapp.com` and `localhost`.
-   - In the Firebase console → App Check, register the web app with that key (paste the **secret key** there).
-   - Give the **site key** to Claude, or put it in `VITE_RECAPTCHA_V3_SITE_KEY` in `apps/web/.env.production.local`.
-5. **Plan:** stay on Spark or upgrade to Blaze (see below).
+1. **Authentication** → Get started → enable **Google** and **Anonymous**.
+2. **Firestore Database** → create `(default)` in **Production mode**, location **`nam5`**. The location is permanent. (`demo` is created from the CLI: `npx firebase firestore:databases:create demo --location=nam5 --project prod`.)
+3. **AI Logic** → Get started → **Gemini Developer API**.
+4. **App Check** → register the web app with **Fraud Defense**: create a score-based key for the three domains above, then put its site key in `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`. (reCAPTCHA v3 also works: register with "reCAPTCHA" plus the secret key, and use `VITE_RECAPTCHA_V3_SITE_KEY` instead.)
+5. **Plan:** Blaze (needed for Functions and the second database).
 
 ### What Spark can and can't do for Tela
 

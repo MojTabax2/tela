@@ -27,7 +27,7 @@ Firebase project "tela"
 1. `setWorldV1("demo")` sets the custom claim `world: "demo"`, and the client refreshes its ID token.
 2. `data/world.ts` re-resolves the database (`getFirestore(app, "demo")`), clears in-memory stores and reloads. It takes about a second.
 3. **First entry** runs `enterDemoV1`, which builds *your* place in the demo world from a **"you" template**:
-   - copies only your **name and photo** into a demo profile (your real map is never copied)
+   - shows the onboarding gate for the demo world, **pre-filled** from your real profile (name, DOB, email, interesting fact) for you to confirm. Only those fields and your photo are copied; your real map never is
    - creates your demo map: about 35 people and places (family, friends, coworkers, the hackathon where you met Linus, your company, conferences) with values, traits and descriptions
    - family members take **your real last name** ("Hedy ⟨YourLastName⟩"), so it reads as your map
    - links you into the network as the template identity (`templateOf: "you"`), so every fake user who "knows you" knows *you*

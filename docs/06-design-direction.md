@@ -23,6 +23,8 @@
 | **Tela users** | Large icon medallions. Non-users are small "star" vertices |
 | **Faint connections** | Unlit outline nodes + dashed, dim lines (a "locked skill") |
 | **Reach route** | The path **lights up node by node**, like unlocking a skill path, with hop bands on the edges |
+| **News on a node** | A small pulse + badge on the node (most news stays here). The node card's News tab holds the item and a **suggested dated trait** ("lives in Florida as of 11/28/2026") with accept / edit / dismiss. Only very big news reaches the app-wide feed |
+| **Onboarding gate** | One short screen before the map exists: name, DOB, email, one interesting fact. The fact appears as the first lit trait on your center medallion |
 | **Expanded profile map** | A neighbouring constellation fades in, dimmer by degree, with a breadcrumb |
 | **News / reminders / inbox** | A HUD side panel (event-log style) with a detail card on select |
 | **LinkedIn** | One anchor badge with a count, which opens LinkedIn |

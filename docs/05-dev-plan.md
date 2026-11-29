@@ -25,12 +25,13 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G0 — Foundation (2.5h)
 
-**Status (Nov 28, evening):** project live on Blaze. Rules, indexes and Hosting deployed. Two blockers remain, both console-only (`docs/setup.md` §2, "Still open"): Cloud Build's service-account roles (Functions can't build yet) and the App Check app registration ("App not registered").
+**Status (Nov 28, night):** everything is deployed. The last "done when" item is one signed-in pass on the live site in a normal browser (`docs/setup.md`, "Live check"). Automated browsers fail App Check by design.
 
-- [x] Firebase project `tela-be8bc` on **Blaze**: Auth (Google + Anonymous), AI Logic (Gemini Developer API), Hosting
+- [x] Firebase project `tela-be8bc` on **Blaze**: Auth (Google + Anonymous), AI Logic (Gemini Developer API, App Check enforced), Hosting
 - [x] Firestore **`(default)` + `demo`** in `nam5`, rules and indexes deployed to both. (A stray empty `tela` database also exists; unused, safe to delete)
-- [ ] **Functions** deploy: blocked on build service-account roles (Workspace org policy)
-- [ ] **App Check** (reCAPTCHA v3): key is in the build; the web app still needs registering in the App Check console
+- [x] **Functions** deployed. Workspace org policies handled: build service-account roles, and callables opened per function by the `postdeploy` hook (`scripts/open-callables.mjs`). An unauthenticated call now reaches the code and gets `UNAUTHENTICATED`
+- [x] **App Check** with Fraud Defense (reCAPTCHA Enterprise): key verified (score type, right domains, right project)
+- [ ] Signed-in live check in a normal browser
 - [x] Monorepo (npm workspaces): `apps/web` (Vite 8, React 19, TS 7), `functions` (esbuild bundle), `packages/core` (pure TS + zod), `tests/rules`. MIT LICENSE. (`packages/seed` arrives in G2.) *Public GitHub repo: pending your OK*
 - [x] **`apps/web/src/data/world.ts`** + `functions/src/lib/world.ts` (`dbFor`): the only places that choose a database. `setWorldV1` callable flips the `world` claim (Demo mode toggle, default for first sign-in)
 - [x] One rules template → `firestore.rules` + `firestore.demo.rules` (cross-world rejection), wired in `firebase.json`. **18/18 rules tests pass** (`npm run test:rules`, JDK 21)
@@ -46,13 +47,14 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 - [ ] Research: game skill-tree / constellation UIs, HUD network maps, and graph-viz showcases (Sigma.js, Cytoscape, force-graph galleries), using the brief and references in `06-design-direction.md`
 - [ ] Prototype the riskiest visual (the constellation map with value rings, sectors, lit vs faint nodes, a route lighting up) on demo-shaped data, so the renderer choice is proven, not guessed
-- [ ] Proposal (published page you can click through): style tile (colors, type, node and medallion states), map mock, Reach route state, side-panel HUD, node card, mobile width
+- [ ] Proposal (published page you can click through): style tile (colors, type, node and medallion states), **onboarding gate**, map mock, Reach route state, side-panel HUD, node card (incl. **news badge + trait suggestion**), mobile width
 - [ ] **You approve or adjust → then G1 UI starts.** Renderer decision recorded (`react-force-graph-2d` vs Sigma.js vs PixiJS behind `GraphView`)
 
 ## G1 — My Map + on-device AI (4.5h) → 🟡 Ship gate
 
 - [ ] Design tokens + component styling from the approved proposal
-- [ ] Onboarding: name, DOB, emails/phones, socials, **per-field findability toggles**, "Enable private on-device AI" step
+- [ ] **Onboarding gate**: required **name, DOB, one email, one interesting fact** (fact structured on-device into your first trait). Optional: more emails/phones, socials, **per-field findability toggles**, "Enable private on-device AI" step. The shell redirects to `/onboarding` until `onboarded`. Rules validate the profile and refuse node writes before it; rules tests for both
+- [ ] Email verification link for typed emails (Google emails are already verified); unverified emails never enter the matching index
 - [ ] Add/edit **place** (name, type, description, socials, website, News Pull toggle)
 - [ ] Add/edit **person** (contacts, DOB, description, socials, connection type + subtype, traits, attach to you or to a place)
 - [ ] **Value**: type prior → **on-device `suggestValue`** (`{delta, reason}`) → slider (0.5 steps) with the reason shown
@@ -79,9 +81,9 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G3 — Living map: News Pull + reminders (3.5h)
 
-- [ ] News Pull runner: select (toggle on, or value ≥ 8, not pulled for 20h, max 10) → **grounded cloud search (T0)** → **on-device relevance/action (T1)** → dedupe → `users/{uid}/news`
+- [ ] News Pull runner: select (toggle on, or value ≥ 8, not pulled for 20h, max 10) → **grounded cloud search (T0)** → **on-device relevance/action + `major` flag (T1)** → **on-device trait suggestion (T1)** → dedupe → `users/{uid}/news` → `newsUnread` on the node
 - [ ] Trigger it on app open (if > 20h since last) and from a **"Pull now"** button with progress; render grounding sources and search suggestions as required
-- [ ] News feed in the HUD side panel: importance, why it matters, actions (congratulate → on-device draft). Demo: real grounded news for Sergey Brin / Google / Stanford, plus seeded life events (Frances Kernighan opened her bakery)
+- [ ] **News on the node**: badge/pulse on the map node, News tab in the node card (why it matters, actions: congratulate → on-device draft), and the **suggested dated trait** with accept / edit / dismiss (accepting supersedes the older fact of the same kind). Only `major` items reach the notification center. Demo: real grounded news for Sergey Brin / Google / Stanford, plus seeded life events (Frances Kernighan opened her bakery → "Frances owns a bakery as of …"; a story-cast member moves city → "lives in … as of …", replacing the old city)
 - [ ] Scheduled `dailyReminders` (hourly, local 08:00): birthdays + Mother's/Father's Day (US default) + partner anniversary at **10/7/5/3 days** for value ≥ 7 → notifications (runs per world)
 - [ ] Reminder card → **on-device gift ideas from private traits** (Katherine Wirth, birthday in 7 days → blue hydrangeas)
 - [ ] Notification center
@@ -108,7 +110,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## S — Submission block (3h, starts by Nov 30 10:00 AM PT, no exceptions)
 
-1. **Final deploy + judge-path check** (30 min): clean Chrome profile → open the URL → sign in (lands in Demo mode) → Reach Sergey Brin → News → Reminders → toggle Demo mode off and on. Repeat with the on-device flag enabled. Fix only blockers.
+1. **Final deploy + judge-path check** (30 min): clean Chrome profile → open the URL → sign in (lands in Demo mode) → onboarding gate (4 fields, under a minute) → Reach Sergey Brin → News → Reminders → toggle Demo mode off and on. Repeat with the on-device flag enabled. Fix only blockers.
 2. **README** (30 min): what it is · **how hybrid inference is used** (tier table + router diagram) · **judge setup** (Chrome 139+, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart, click "Enable private on-device AI", or just use cloud fallback) · demo-world note · architecture · the Reach algorithm in 10 lines · local run · license.
 3. **Video ≤ 3:00** (75 min). Stitch the clips from each gate. Script:
    - 0:00 **Hook**: "Could you get an intro to Sergey Brin? He's four people away from you, and the best path isn't the obvious one."
@@ -117,7 +119,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
    - 0:55 The constellation map: rings = value, lit vs faint, expand Linus's network
    - 1:15 **Reach Sergey Brin**: via Linus → Grace → Dennis ≈ 50% beats the 5-hop family route (≈ 32%) and the investor route (≈ 19%), while the LinkedIn shortcut is ≈ 0.5%. The route lights up: "searched 1,000 people in 40 ms"
    - 1:45 **DevTools → Offline**: "Draft my ask" to Linus still works on-device
-   - 2:05 **News Pull**: ☁ grounded real news on Sergey/Google → ⚡ private relevance ("Frances opened her bakery, and she loves frosting")
+   - 2:05 **News Pull**: ☁ grounded real news on Sergey/Google → ⚡ private relevance ("Frances opened her bakery, and she loves frosting") → ⚡ the news badge on Frances's node offers the trait "Frances owns a bakery as of …", accepted in one tap
    - 2:25 Katherine's birthday in 7 days → on-device gift ideas from traits
    - 2:40 **AI Activity panel**: what ran where and what was redacted. Close on the privacy promise.
 4. **Devpost write-up** (30 min): Inspiration · What it does · **How we built it (hybrid inference)** · The algorithm · Challenges · Accomplishments · What's next (Spanner Graph, life events, Android, open social APIs) · Built with. Screenshots + repo link. **Submit before 1:00 PM PT**, then use the final hour only to edit text.
