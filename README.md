@@ -19,7 +19,7 @@ Built for **#BuildHybridAI 2026** with **Firebase AI Logic hybrid inference**. E
 6. **Me.** Turn on **Show how Tela's AI works** to see where every AI call ran (on this device, or in the cloud with names removed) and what was redacted.
 7. **Secret crush** (on Mary's card): it's mutual in the demo, and her star gets an empty heart. Mark each other Partner and it fills in.
 
-**On-device AI (optional).** With Chrome 139+ on desktop, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart Chrome, then click **Enable private on-device AI** in the app (the model downloads once). Without it, everything still works: private tasks go to the cloud with names, emails, phones and dates replaced by placeholders, and the answer is restored on your device.
+**On-device AI (optional).** Recent Chrome desktop versions include the Prompt API: the **Private on-device AI** card in the Feed shows when Gemini Nano is ready, or offers **Enable private on-device AI** if it needs a download (once). On older versions (139+), enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` and restart Chrome first. Without it, everything still works: private tasks go to the cloud with names, emails, phones and dates replaced by placeholders, and the answer is restored on your device.
 
 ## How Tela uses hybrid inference
 
