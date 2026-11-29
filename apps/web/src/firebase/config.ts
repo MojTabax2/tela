@@ -50,3 +50,6 @@ export const FUNCTIONS_REGION = 'us-central1'
 
 export const EMULATOR_HOST = '127.0.0.1'
 export const EMULATOR_PORTS = { auth: 9099, firestore: 8080, functions: 5001 } as const
+
+/** Web push (FCM): the public VAPID key from Firebase console → Cloud Messaging → Web Push certificates. Push stays off without it. */
+export const FCM_VAPID_KEY = USE_EMULATORS ? '' : (env.VITE_FCM_VAPID_KEY ?? '')

@@ -129,10 +129,12 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G5 — Extras (3h)
 
-- [ ] **LinkedIn CSV import** → LinkedIn anchor with count (opens LinkedIn), hidden 0.5 nodes, merge with existing
-- [ ] **Crush**: server-only store, mutual → both notified, confirmed partner → "unavailable", otherwise silent; rate limits
-- [ ] **Smart add** (on-device): free text → prefilled person/place/traits form
-- [ ] **FCM web push** for reminders, important news, requests, and mutual crush
+**Status (Nov 29):** smart add, LinkedIn import and crush built, tested on the emulators and deployed. Web push is built and switches on once the web-push key (VAPID) is added. Before G5, a polish round: top-bar search, Find on Tela on the forms with auto-find, a Spread control, holiday reminders, stronger "on Tela, not connected" nudges, a prominent Tela code.
+
+- [x] **LinkedIn CSV import** (Me): Connections.csv read in the browser → people already on your map get their LinkedIn and email; the rest are hidden 0.5 stars under the LinkedIn anchor, whose card shows the count, opens LinkedIn, and brings anyone onto the sky
+- [x] **Crush** (`crushV1`): server-only `crushes/`, mutual → both notified (heart card in the Feed), confirmed partner both ways → "unavailable", otherwise silent; 3 active, one change a day. Demo: Brendan Hinton has a crush on you
+- [x] **Smart add** (private AI, on-device first): a sentence → the add form filled in (name, role, relation, closeness, place, contacts, birthday, traits); names, places, contacts and dates masked before any cloud fallback; a plain parser when no AI is available
+- [x] **FCM web push** for reminders, very big news, a mutual crush and connection requests (Firestore triggers → `sendPush`; a minimal `push-sw.js`; "Notifications on this device" on Me). *Needs `VITE_FCM_VAPID_KEY` from Firebase console → Cloud Messaging → Web Push certificates*
 - [ ] Polish: empty states, loading skeletons, mobile width, contrast check
 
 ---

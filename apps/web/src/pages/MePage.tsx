@@ -36,6 +36,7 @@ import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { SocialsEditor } from '../components/SocialsEditor.tsx'
 import { TraitsEditor } from '../components/TraitsEditor.tsx'
 import { ConnectCode } from '../features/me/ConnectCode.tsx'
+import { PushToggle } from '../features/me/PushToggle.tsx'
 import { LinkedInImport } from '../features/linkedin/LinkedInImport.tsx'
 import { SignInCard } from '../features/me/SignInCard.tsx'
 import { YourNews } from '../features/me/YourNews.tsx'
@@ -449,6 +450,9 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
 
         <section className="card p-5">
           <p className="hud-label">Settings</p>
+          <div className="mt-3">
+            <PushToggle />
+          </div>
           <Toggle
             label="Show how Tela's AI works"
             hint="See where each private task runs (on this device, or in the cloud with names removed) and a log of every AI call."

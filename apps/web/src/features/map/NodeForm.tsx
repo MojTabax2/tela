@@ -32,7 +32,7 @@ import { cleanSocials } from '../../lib/socials.ts'
 import { LOCAL_COUNTRY } from '../../lib/locale.ts'
 import { runAi, type AiResult } from '../../ai/index.ts'
 import { structureTraitTask } from '../../ai/tasks/structureTrait.ts'
-import { smartAddTask } from '../../ai/tasks/smartAdd.ts'
+import { smartAddFallback, smartAddTask, type SmartAdd } from '../../ai/tasks/smartAdd.ts'
 import { suggestValueTask, type ValueSuggestion } from '../../ai/tasks/suggestValue.ts'
 import { suggestGravityTask, type GravitySuggestion } from '../../ai/tasks/suggestGravity.ts'
 import { createNode, updateNode, type StoredNode } from '../../data/repos/nodes.ts'
@@ -292,7 +292,14 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel, o
     setSmartBusy(true)
     setSmartNote(null)
     try {
-      const r = (await runAi(smartAddTask, { text })).data
+      let r: SmartAdd
+      let viaAi = true
+      try {
+        r = (await runAi(smartAddTask, { text })).data
+      } catch {
+        r = smartAddFallback(text)
+        viaAi = false
+      }
       if (r.firstName) setFirstName(r.firstName)
       if (r.lastName) setLastName(r.lastName)
       if (r.role) setRole(r.role)
@@ -307,7 +314,7 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel, o
       if (/^\d{4}-\d{2}-\d{2}$/.test(r.birthday)) setDob(r.birthday)
       if (r.traits.length) setTraits((ts) => [...ts, ...r.traits.filter((t) => !ts.some((x) => x.text === t.text)).map((t) => ({ text: t.text, sentiment: t.sentiment, source: 'manual' }))])
       if (!description.trim()) setDescription(r.place && !placeHit ? `${text}\n(Known from ${r.place}.)` : text)
-      setSmartNote('Filled in from your note. Check it over, then add them.')
+      setSmartNote(viaAi ? 'Filled in from your note. Check it over, then add them.' : 'Filled in what I could. Check the rest below.')
     } catch {
       setSmartNote("Couldn't read that right now. Fill in the form below.")
     } finally {

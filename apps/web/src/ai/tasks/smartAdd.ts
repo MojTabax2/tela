@@ -49,3 +49,23 @@ export const smartAddTask: AiTask<{ text: string }, SmartAdd> = {
   prompt: ({ text }) => `Note: ${text}`,
   entities: ({ text }) => properNouns(text),
 }
+
+/** Without AI: the name up front, an email, a phone and an ISO birthday; the rest stays in the notes. */
+export function smartAddFallback(text: string): SmartAdd {
+  const name = /^(?:met\s+)?(\p{Lu}[\p{L}'’-]+)(?:\s+(\p{Lu}[\p{L}'’-]+))?/iu.exec(text.trim())
+  const email = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.exec(text)?.[0] ?? ''
+  const phone = /\+?\d[\d\s().-]{6,}\d/.exec(text)?.[0] ?? ''
+  const birthday = /\d{4}-\d{2}-\d{2}/.exec(text)?.[0] ?? ''
+  return {
+    firstName: name?.[1] ?? '',
+    lastName: name?.[2] ?? '',
+    role: '',
+    relation: 'friend',
+    closeness: 5,
+    place: '',
+    email,
+    phone,
+    birthday,
+    traits: [],
+  }
+}
