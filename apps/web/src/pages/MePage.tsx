@@ -23,6 +23,7 @@ import { setAiInsights, useAiInsights } from '../ai/insights.ts'
 import { structureTraitTask } from '../ai/tasks/structureTrait.ts'
 import { useMyData } from '../data/myData.ts'
 import { saveProfileDetails, type WorkplaceAction } from '../data/repos/profile.ts'
+import { callEnterDemo } from '../data/callables.ts'
 import { switchWorld, useDb, useSession } from '../data/session.ts'
 import { DEMO_WORLD_ENABLED } from '../firebase/config.ts'
 import { LOCAL_COUNTRY } from '../lib/locale.ts'
@@ -75,6 +76,7 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
   const [errors, setErrors] = useState<Err>({})
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const [saved, setSaved] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -430,6 +432,26 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
             <>
               <Toggle label="Demo mode" checked={world === 'demo'} disabled={switching} onChange={() => void onToggleDemo()} />
               <p className="text-[12px] text-ink-3">{DEMO_DISCLOSURE}</p>
+              {world === 'demo' && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm mt-2"
+                  disabled={resetting}
+                  onClick={async () => {
+                    setResetting(true)
+                    try {
+                      await callEnterDemo({ reset: true })
+                      setSaved('Demo map rebuilt.')
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : String(err))
+                    } finally {
+                      setResetting(false)
+                    }
+                  }}
+                >
+                  {resetting ? 'Rebuilding…' : 'Reset demo'}
+                </button>
+              )}
             </>
           )}
           <p className="mt-3 text-[12px] text-ink-3">Signed in {user.isAnonymous ? 'as a guest' : 'with Google'}.</p>

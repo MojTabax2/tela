@@ -12,6 +12,10 @@ export interface GraphViewProps {
   sectorCounts: Record<Sector, { n: number; avg: number }>
   /** Your profile completeness (0–100), lit around your star. */
   profileScore?: number
+  /** Reach overlay (route lighting). */
+  reach?: PaintState['reach']
+  /** Frame these node ids (e.g. the active route) instead of the whole sky. */
+  fitIds?: string[] | undefined
   onSelect: (id: string | null) => void
   /** Change it to re-frame the sky (the "Fit" button). */
   fitKey?: number
@@ -23,7 +27,20 @@ export interface GraphViewProps {
  * The map renderer (react-force-graph-2d behind our own interface). Everything
  * Tela-specific lives in layout.ts (rings, sectors, forces) and painters.ts (the look).
  */
-export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts, profileScore = 0, onSelect, fitKey = 0, small = false, tooltip }: GraphViewProps) {
+export function GraphView({
+  graph,
+  colorMode,
+  minValue,
+  selectedId,
+  sectorCounts,
+  profileScore = 0,
+  reach = null,
+  fitIds,
+  onSelect,
+  fitKey = 0,
+  small = false,
+  tooltip,
+}: GraphViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const starsRef = useRef<HTMLCanvasElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -42,9 +59,10 @@ export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts
     minValue,
     sectorCounts,
     profileScore,
+    reach,
   })
   useLayoutEffect(() => {
-    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, profileScore, dense: graph.nodes.length > 29 })
+    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, profileScore, reach, dense: graph.nodes.length > 29 })
   })
   const paintersRef = useRef<ReturnType<typeof makePainters> | null>(null)
   const P = () => (paintersRef.current ??= makePainters(paintRef.current))
@@ -75,14 +93,21 @@ export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts
     fg.d3ReheatSimulation()
   }, [ready, small])
 
-  // Frame the sky on first show, on resize and on request.
+  // Frame the sky on first show, on resize and on request; or frame a route when given ids.
+  const fitIdsKey = fitIds?.join('|') ?? ''
   useEffect(() => {
     const fg = fgRef.current
     if (!ready || !fg) return
+    if (fitIdsKey) {
+      const ids = new Set(fitIdsKey.split('|'))
+      // Wait a frame so newly added route nodes are in the engine.
+      const t = setTimeout(() => fg.zoomToFit(900, 110, (n) => ids.has(n.id)), 60)
+      return () => clearTimeout(t)
+    }
     const k = skyZoom(size.w, size.h, small)
     fg.centerAt(0, small ? (size.h * 0.2) / k : 0, fitKey ? 600 : 0)
     fg.zoom(k, fitKey ? 600 : 0)
-  }, [ready, size.w, size.h, small, fitKey])
+  }, [ready, size.w, size.h, small, fitKey, fitIdsKey])
 
   const onMove = (e: MouseEvent) => {
     const tip = tipRef.current

@@ -71,7 +71,7 @@ Workspace orgs are "secure by default", which changed two Firebase defaults. Bot
    ```powershell
    node scripts/open-callables.mjs tela-be8bc
    ```
-   Event-triggered and scheduled functions (G1+) keep their IAM check on purpose.
+   Event-triggered and scheduled functions (G1+) keep their IAM check on purpose. Callables are declared `invoker: "private"` (functions/src/config.ts) so Firebase never attempts the blocked public grant; new callables then deploy cleanly and the hook opens them.
 
 ### App Check notes
 - Fraud Defense pricing: free up to 10,000 assessments per month per organization, then a flat $8 up to 100,000. App Check creates one assessment per token refresh (about twice an hour per active browser), so a hackathon audience stays far inside the free tier. ([billing](https://docs.cloud.google.com/recaptcha/docs/billing-information), [tiers](https://docs.cloud.google.com/recaptcha/docs/compare-tiers))
@@ -98,6 +98,14 @@ Workspace orgs are "secure by default", which changed two Firebase defaults. Bot
 | Hosting, Auth, Firestore `(default)`, AI Logic (Gemini Developer API + on-device), App Check with reCAPTCHA v3, FCM | **Cloud Functions** (all server logic: world switching, Reach, matching, projections, reminders, crush) · **the second `demo` database** · Secret Manager (HMAC pepper) · paid image models (portraits) |
 
 Blaze keeps the same free quotas. At hackathon scale the expected bill is cents to about $1/month: small charges for function container storage and usage of the `demo` database, which gets no free quota. Set a budget alert (Google Cloud → Billing → Budgets & alerts, e.g. $5). Alerts notify; they don't cap spending.
+
+## Demo world
+
+Seed (or re-seed) the real `demo` database. Only ever writes to `demo`; `--wipe` replaces the synthetic world but never a judge's own demo profile or map:
+```powershell
+node scripts/demo-seed.mjs --project tela-be8bc --database demo --wipe --gcloud-token
+```
+`--gcloud-token` uses your `gcloud auth login` session (the Workspace reauth policy rejects application-default credentials). Check the fixture's story first with `node scripts/demo-check.mjs`.
 
 ## 3. Deploy
 

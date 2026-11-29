@@ -77,15 +77,17 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G2 — Demo world + Reach Sergey Brin (4.5h) → 🟢 Recommended ship gate
 
-- [ ] `packages/core/reach`: hop strength, pass-through, cost, **reverse hop-limited Bellman–Ford**, best-per-first-ask, overall %, bands. **Golden tests from doc 04 §3 first** (≈30 min)
-- [ ] `entities/` public-entity registry; nodes can carry `publicEntityId`
-- [ ] **`packages/seed`** (`07-demo-world.md`): pioneer-homage name generator (with blocklist) · hand-written story cast fixtures (rich profiles, life events) · "you" template (~35 nodes, family takes your last name, 4 pending requests) · ~1,000 background users (block model + rewiring, curated companies and cities, realistic masked contacts) · **writes only to `demo`** · **asserts distance(you, Sergey) = 4 and the route ranking** after seeding
+**Status (Nov 29):** Reach engine in core matches the calibration exactly (50.0 / 32.2 / 19.1 / 4.1 / 0.5%, overall 72.6%; ~40 ms on 1,000 people). `enterDemoV1` + `reachV1` written; Reach UI lights the route on your sky and drafts the ask. Seeded: 1,000 synthetic people, 12,513 routing entries, 3 public entities, 34-node "you" template in the real `demo` database (story checks pass: distance to Sergey = 4; routes 50 / 32 / 19%). Deployed; verified end to end on the emulators (Demo mode switch → map built from template with your last name → Reach Sergey Brin → route lights up, 73%). Portraits: skipped for now (cost gate; initials look real). `DEMO_DEFAULT_ON` flips at submission.
+
+- [x] `packages/core/reach`: hop strength, pass-through, cost, **reverse hop-limited Bellman–Ford**, best-per-first-ask, overall %, bands. **Golden tests from doc 04 §3 first** (≈30 min)
+- [x] `entities/` public-entity registry; nodes can carry `publicEntityId`
+- [x] **`packages/seed`** (`07-demo-world.md`): pioneer-homage name generator (with blocklist) · hand-written story cast fixtures (rich profiles, life events) · "you" template (~35 nodes, family takes your last name, 4 pending requests) · ~1,000 background users (block model + rewiring, curated companies and cities, realistic masked contacts) · **writes only to `demo`** · **asserts distance(you, Sergey) = 4 and the route ranking** after seeding
 - [ ] Portraits: dev-only page generates ~80 portraits with Gemini image generation (Firebase AI Logic) → `demo/avatars/` (one-off, ≈20 min, can run in the background)
-- [ ] **Demo mode toggle**: `setWorldV1` (claim + token refresh + store reload), `enterDemoV1` (profile mirror + template instantiation), **Settings → Reset demo**, `DEMO_DEFAULT_ON` for new accounts, the one disclosure line in Settings/About
+- [x] **Demo mode toggle**: `setWorldV1` (claim + token refresh + store reload), `enterDemoV1` (profile mirror + template instantiation), **Settings → Reset demo**, `DEMO_DEFAULT_ON` for new accounts, the one disclosure line in Settings/About
 - [ ] **Demo-world guards**: no outbound contact, masked contacts, non-clickable synthetic socials, grounded search only for public entities
-- [ ] Callable `reachV1`: auth, rate limit, world-bound graph load (cached), users-only intermediaries, public/user targets, masking (bands, rounded %, anonymized hidden intermediaries)
-- [ ] Reach UI: target search → route cards (P%, hop bands, weakest link, "via Linus") + overall reach + "searched N people in X ms"; **route lights up on the map**
-- [ ] **On-device "Draft my ask"** with `[ME] [ASK] [TARGET]` placeholders filled in locally
+- [x] Callable `reachV1`: auth, rate limit, world-bound graph load (cached), users-only intermediaries, public/user targets, masking (bands, rounded %, anonymized hidden intermediaries)
+- [x] Reach UI: target search → route cards (P%, hop bands, weakest link, "via Linus") + overall reach + "searched N people in X ms"; **route lights up on the map**
+- [x] **On-device "Draft my ask"** with `[ME] [ASK] [TARGET]` placeholders filled in locally
 
 **Done when:** you flip Demo mode on, search Sergey Brin, see "via Linus → Grace → Dennis ≈ 50%" beat the 5-hop family route (≈ 32%) and the investor route (≈ 19%), and draft the ask to Linus on-device.
 

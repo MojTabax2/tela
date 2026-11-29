@@ -77,6 +77,12 @@ Overall reach ≈ **73%** (top 3 combined). Numbers come from [`reach-calibratio
 
 The story is data (`packages/seed/story.ts`). Changing who's in the chain, or letting Grace know Sergey directly (which makes him 3 degrees away), is a one-line edit and a reseed.
 
+**Built (Nov 29), `packages/seed`:** `buildWorld(20261130)` → **1,000** synthetic users (31 hand-written cast + 969 generated), **12,513** routing entries (`adj`, keyed `u:<uid>` / `e:<entityId>` like the trigger), 3 public entities (Sergey Brin, Google, Stanford: public facts only), and the "you" template (**34** nodes, `inRatings`, 4 `pendingRequests`). Checked on every build: distance(you, Sergey) = **4**, Reach (core `findRoutes`) = Linus **50%**, Mom **32.2%**, Radia **19.1%** (next: Frances 14.9%), overall **72.6%**, names unique and never a real pioneer or blocked surname, all ratings on the 0.5 grid, every template node a valid `MapNode`.
+- To keep that ranking stable, the generator prunes background ties. Sergey's raters and the deeper story people (Grace, Dennis, Margaret, Alan, Barbara, Whitfield, Judea, Tim, 6 background Googlers) keep non-story ties only to people ≥ 3 hops from you. The story first hops (Linus, Mom, Radia, Shafi, Ilya) get no non-story ties to your other contacts. For the same reason, Mom and Dad aren't linked to each other inside the synthetic graph (they still are on your map).
+- Family template nodes use `lastName: "{{you.lastName}}"` (and the synthetic family users likewise); `enterDemoV1` / Reach substitute the judge's last name.
+- Contacts in the template use the reserved `.example` email TLD and the fictional 555-01xx phone range: never deliverable, and masked in the UI anyway. (This trades a little realism against the "no obviously fake contacts" rule for zero risk of matching a real stranger.)
+- `npm run build --workspace packages/seed` rebuilds `fixtures/demo-world.json` (deterministic). `node scripts/demo-check.mjs` checks the fixture. `node scripts/demo-seed.mjs [--wipe]` writes it to the emulator; `node scripts/demo-seed.mjs --project tela-be8bc --database demo --wipe` writes the real demo database (refuses any other database).
+
 ---
 
 ## 3. Names: homage to computer science, AI and internet pioneers

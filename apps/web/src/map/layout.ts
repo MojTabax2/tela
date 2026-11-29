@@ -22,7 +22,8 @@ export function hash(s: string): number {
   return (h >>> 0) / 4294967295
 }
 
-export type GKind = 'you' | 'person' | 'place'
+/** 'other' = someone beyond your map on a Reach route; 'entity' = a public figure. */
+export type GKind = 'you' | 'person' | 'place' | 'other' | 'entity'
 
 /** A node as the renderer sees it. x/y/vx/vy/fx/fy are added by the force engine. */
 export interface GNode {
@@ -57,8 +58,13 @@ export interface GNode {
 export interface GLink {
   source: string | GNode
   target: string | GNode
-  kind: 'you' | 'place' | 'faint'
+  kind: 'you' | 'place' | 'faint' | 'route'
   sector?: Sector
+  /** Reach routes: which route, which hop, and what the hop shows (a band, or your own rating). */
+  route?: number
+  hop?: number
+  band?: string
+  yours?: number
 }
 
 export interface Graph {
@@ -100,7 +106,7 @@ const lastLayout = new Map<string, Map<string, GNode>>()
 export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false): Graph {
   const previous = lastLayout.get(viewKey) ?? new Map<string, GNode>()
   const dense = stored.length > 28
-  const kEst = small ? 0.5 : 0.7
+  const kEst = small ? 0.5 : dense ? 0.62 : 0.7
   const places = new Map(stored.filter((s) => s.node.kind === 'place').map((s) => [s.id, s]))
 
   const you: GNode = {
@@ -172,8 +178,172 @@ export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false
     if (faint) links.push({ source: 'you', target: s.id, kind: 'faint', sector })
     else if (!place || n.value >= 7) links.push({ source: 'you', target: s.id, kind: 'you', sector })
   }
+  // New stars (first load, or someone just added) are settled here, synchronously, so the
+  // map is laid out before the first frame no matter how fast the browser renders.
+  if (nodes.some((g) => !previous.has(g.id) && g.kind !== 'you')) settle(nodes)
   lastLayout.set(viewKey, new Map(nodes.map((g) => [g.id, g])))
   return { nodes, links }
+}
+
+/** Runs the ring + collision forces to rest (same integration as d3-force: v *= 0.62; x += v). */
+export function settle(nodes: GNode[], iterations = 320): void {
+  const ring = ringForce()
+  const collide = boxCollide(6)
+  ring.initialize?.(nodes)
+  collide.initialize?.(nodes)
+  let alpha = 1
+  for (let i = 0; i < iterations; i++) {
+    ring(alpha)
+    collide(alpha)
+    for (const n of nodes) {
+      if (n.fx != null) {
+        n.x = n.fx
+        n.y = n.fy ?? 0
+        continue
+      }
+      n.vx = (n.vx ?? 0) * 0.62
+      n.vy = (n.vy ?? 0) * 0.62
+      n.x = (n.x ?? 0) + n.vx
+      n.y = (n.y ?? 0) + n.vy
+    }
+    alpha *= 0.985
+  }
+  for (const n of nodes) {
+    n.vx = 0
+    n.vy = 0
+  }
+}
+
+/** People per sector and their average closeness (the sector labels' stats). */
+export function sectorStats(graph: Graph): Record<Sector, { n: number; avg: number }> {
+  const out = { family: { n: 0, avg: 0 }, friends: { n: 0, avg: 0 }, work: { n: 0, avg: 0 }, community: { n: 0, avg: 0 } }
+  for (const n of graph.nodes) {
+    if (n.kind !== 'person' || !n.sector) continue
+    const c = out[n.sector]
+    c.avg = (c.avg * c.n + n.value) / (c.n + 1)
+    c.n += 1
+  }
+  return out
+}
+
+/* ---------- Reach overlay ---------- */
+
+interface ReachLike {
+  target: { id: string }
+  people: Record<string, { id: string; name: string; role?: string | undefined; kind: 'you' | 'person' | 'entity' }>
+  routes: Array<{ path: string[]; hops: Array<{ band: string; yours?: number | undefined }> }>
+}
+
+/**
+ * Adds a Reach result to the map: people beyond your map (and the public figure) are
+ * placed past the edge of your sky along gentle curves, one per route, and every hop
+ * becomes a route link. Returns the graph plus, per route, the map ids of its chain.
+ */
+export function withRoutes(base: Graph, reach: ReachLike | null): { graph: Graph; chains: string[][] } {
+  if (!reach || reach.routes.length === 0) return { graph: base, chains: [] }
+  const nodes = [...base.nodes]
+  const links = [...base.links]
+  const byReachId = new Map<string, GNode>()
+  for (const n of base.nodes) {
+    if (n.kind === 'you') byReachId.set('you', n)
+    const linked = n.stored?.node.linkedUid
+    if (linked) byReachId.set(linked, n)
+    const entity = n.stored?.node.publicEntityId
+    if (entity) byReachId.set(`e:${entity}`, n)
+  }
+  // Target beyond the sky, in the direction of the best route's first hop.
+  const firstPath = reach.routes[0]!.path
+  const firstHop = byReachId.get(firstPath[1] ?? '')
+  const ang = firstHop ? Math.atan2(firstHop.y ?? Math.sin(firstHop.ang), firstHop.x ?? Math.cos(firstHop.ang)) : deg(-45)
+  const targetDist = SKY() + 300
+  const targetInfo = reach.people[reach.target.id]
+  let targetNode = byReachId.get(reach.target.id)
+  if (!targetNode) {
+    const tx = Math.cos(ang) * targetDist
+    const ty = Math.sin(ang) * targetDist
+    targetNode = {
+      id: `reach:${reach.target.id}`,
+      kind: targetInfo?.kind === 'entity' ? 'entity' : 'other',
+      name: targetInfo?.name ?? 'Target',
+      label: targetInfo?.name ?? 'Target',
+      value: 0,
+      tela: false,
+      faint: false,
+      ang,
+      tr: targetDist,
+      lw: 0,
+      newsUnread: false,
+      x: tx,
+      y: ty,
+      fx: tx,
+      fy: ty,
+    }
+    nodes.push(targetNode)
+    byReachId.set(reach.target.id, targetNode)
+  }
+
+  const bends = [130, -260, 240, -120, 200]
+  const chains: string[][] = []
+  reach.routes.forEach((route, ri) => {
+    const chain: GNode[] = []
+    const start = byReachId.get(route.path[1] ?? '') // first hop, normally on your map
+    const sx = start?.x ?? 0
+    const sy = start?.y ?? 0
+    const ex = targetNode.x ?? 0
+    const ey = targetNode.y ?? 0
+    const dx = ex - sx
+    const dy = ey - sy
+    const len = Math.hypot(dx, dy) || 1
+    const bend = bends[ri % bends.length]!
+    const cx = (sx + ex) / 2 + (-dy / len) * bend
+    const cy = (sy + ey) / 2 + (dx / len) * bend
+    const mids = route.path.slice(2, -1)
+    route.path.forEach((rid, i) => {
+      if (i === 0) return chain.push(byReachId.get('you')!)
+      const existing = byReachId.get(rid)
+      if (existing) return chain.push(existing)
+      // Someone beyond your map: place them along this route's curve.
+      const t = (mids.indexOf(rid) + 1) / (mids.length + 1)
+      const u = 1 - t
+      const x = u * u * sx + 2 * u * t * cx + t * t * ex
+      const y = u * u * sy + 2 * u * t * cy + t * t * ey
+      const info = reach.people[rid]
+      const g: GNode = {
+        id: `reach:${rid}`,
+        kind: info?.kind === 'entity' ? 'entity' : 'other',
+        name: info?.name ?? 'Someone',
+        label: info?.name ?? 'Someone',
+        value: 0,
+        tela: true,
+        faint: false,
+        ang: Math.atan2(y, x),
+        tr: Math.hypot(x, y),
+        lw: 0,
+        newsUnread: false,
+        x,
+        y,
+        fx: x,
+        fy: y,
+      }
+      nodes.push(g)
+      byReachId.set(rid, g)
+      chain.push(g)
+    })
+    chain.slice(1).forEach((to, hi) => {
+      const hop = route.hops[hi]
+      links.push({
+        source: chain[hi]!.id,
+        target: to.id,
+        kind: 'route',
+        route: ri,
+        hop: hi,
+        ...(hop?.band ? { band: hop.band } : {}),
+        ...(hop?.yours != null ? { yours: hop.yours } : {}),
+      })
+    })
+    chains.push(chain.map((n) => n.id))
+  })
+  return { graph: { nodes, links }, chains }
 }
 
 /* ---------- forces ---------- */
@@ -211,6 +381,8 @@ export type SizeBy = 'closeness' | 'gravity'
 export function radiusOf(n: Pick<GNode, 'kind' | 'tela' | 'value' | 'faint' | 'gravity'>, sizeBy: SizeBy | 'max' = 'closeness'): number {
   if (n.kind === 'you') return 24
   if (n.kind === 'place') return 14
+  if (n.kind === 'entity') return 16
+  if (n.kind === 'other') return 11
   if (n.faint) return 7
   const v =
     sizeBy === 'gravity' ? (n.gravity ?? 1) : sizeBy === 'max' ? Math.max(n.value, n.gravity ?? 0) : n.value

@@ -1,0 +1,19 @@
+{
+  "name": "@tela/seed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic generator for Tela's demo world (writes only to the 'demo' database). Pure TS; Firebase access lives in scripts/demo-seed.mjs.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node --experimental-strip-types --no-warnings src/build.ts",
+    "check": "node --experimental-strip-types --no-warnings src/run-check.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tela/core": "*"
+  }
+}

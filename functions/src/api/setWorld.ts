@@ -8,7 +8,7 @@ import {
   type SetWorldV1Response,
   type World,
 } from "@tela/core";
-import { DEMO_DEFAULT_ON, DEMO_WORLD, ENFORCE_APP_CHECK } from "../config.ts";
+import { CALLABLE_INVOKER, DEMO_DEFAULT_ON, DEMO_WORLD, ENFORCE_APP_CHECK } from "../config.ts";
 
 /**
  * Binds the caller's session to a world by setting the `world` custom claim.
@@ -17,7 +17,7 @@ import { DEMO_DEFAULT_ON, DEMO_WORLD, ENFORCE_APP_CHECK } from "../config.ts";
  * The client must refresh its ID token when `changed` is true.
  */
 export const setWorldV1 = onCall(
-  { enforceAppCheck: ENFORCE_APP_CHECK },
+  { enforceAppCheck: ENFORCE_APP_CHECK, invoker: CALLABLE_INVOKER },
   async (request): Promise<SetWorldV1Response> => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");

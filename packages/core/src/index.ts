@@ -9,3 +9,4 @@ export * from "./node.ts";
 export * from "./completeness.ts";
 export * from "./validate.ts";
 export * from "./gravity.ts";
+export * from "./reach.ts";

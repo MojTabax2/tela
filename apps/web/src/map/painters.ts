@@ -22,6 +22,16 @@ export interface PaintState {
   sectorCounts: Record<Sector, { n: number; avg: number }>
   /** Your profile completeness, 0–100: drawn as the gold arc that lights up around you. */
   profileScore: number
+  /** Reach overlay: the active route lights up hop by hop from `start` (ms); chains = map ids per route. */
+  reach?: { route: number; start: number; chains: string[][] } | null
+}
+
+const HOP_MS = 560
+const BAND_RGB: Record<string, Rgb> = {
+  strong: [255, 212, 116],
+  good: [159, 214, 255],
+  fair: [195, 179, 255],
+  weak: [255, 139, 122],
 }
 
 const SANS = "'Inter Variable', 'Segoe UI', system-ui, sans-serif"
@@ -160,7 +170,20 @@ export function makePainters(st: PaintState) {
   }
   /** 0–1 brightness driver for glow, matching what the star's size shows. */
   const levelOf = (n: GNode) => (n.kind === 'you' ? 1 : clamp((byGravity() ? (n.gravity ?? 1) : n.value) / 10))
-  const alphaOf = (n: GNode) => (n.kind !== 'you' && n.value < st.minValue ? 0.12 : 1)
+  const chain = () => (st.reach ? (st.reach.chains[st.reach.route] ?? []) : [])
+  const elapsed = () => (st.reach ? now() - st.reach.start : 0)
+  const hopProgress = (hop: number) => clamp((elapsed() - hop * HOP_MS) / HOP_MS)
+  const alphaOf = (n: GNode) => {
+    if (st.reach) {
+      const idx = chain().indexOf(n.id)
+      if (idx < 0) return n.kind === 'other' || n.kind === 'entity' ? 0 : 0.13
+      if (idx <= 1) return 1
+      // People beyond your map appear as the light reaches them.
+      return clamp((elapsed() - (idx - 0.25) * HOP_MS) / (0.35 * HOP_MS)) * (n.kind === 'entity' ? 1 : Math.max(0.62, 1 - (idx - 2) * 0.12))
+    }
+    if (n.kind === 'other' || n.kind === 'entity') return 0
+    return n.kind !== 'you' && n.value < st.minValue ? 0.12 : 1
+  }
 
   function paintNode(n: GNode, ctx: CanvasRenderingContext2D, k: number, opts: { tile?: boolean } = {}) {
     const x = n.x ?? 0
@@ -169,9 +192,37 @@ export function makePainters(st: PaintState) {
     const c = colorOf(n)
     const t = now()
     const vNorm = levelOf(n)
+    const alpha = alphaOf(n)
+    if (alpha <= 0.01) return
     ctx.save()
-    ctx.globalAlpha = alphaOf(n)
-    if (n.kind === 'you') {
+    ctx.globalAlpha = alpha
+    if (n.kind === 'entity') {
+      glow(ctx, x, y, 60, [235, 242, 255], 0.55)
+      poly(ctx, x, y, r * 1.15, 4, 0)
+      ctx.fillStyle = '#0b1120'
+      ctx.fill()
+      ctx.lineWidth = 1.8
+      ctx.strokeStyle = 'rgba(240,246,255,1)'
+      ctx.stroke()
+      poly(ctx, x, y, r * 0.55, 4, 0)
+      ctx.fillStyle = 'rgba(240,246,255,.9)'
+      ctx.fill()
+    } else if (n.kind === 'other') {
+      const oc: Rgb = [214, 224, 244]
+      glow(ctx, x, y, r * 3, oc, 0.35)
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.fillStyle = '#0b1120'
+      ctx.fill()
+      ctx.lineWidth = 1.3
+      ctx.strokeStyle = rgba(oc, 0.95)
+      ctx.stroke()
+      ctx.fillStyle = rgba(oc, 0.95)
+      ctx.font = `700 ${r * 0.62}px ${MONO}`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(initials(n.name), x, y + 0.3)
+    } else if (n.kind === 'you') {
       glow(ctx, x, y, 70, GOLD, 0.55 + 0.1 * Math.sin(t / 900))
       poly(ctx, x, y, r, 8, Math.PI / 8)
       ctx.fillStyle = '#120d04'
@@ -306,10 +357,16 @@ export function makePainters(st: PaintState) {
       ctx.stroke()
     }
 
+    const onRoute = !!st.reach && chain().includes(n.id)
     const show =
       !opts.tile &&
       n.kind !== 'you' &&
-      (k > (st.small ? 1.1 : 1.5) || labelByDefault(n, st.small, st.dense) || n.id === st.hoverId || n.id === st.selectedId)
+      (onRoute ||
+        n.kind === 'other' ||
+        n.kind === 'entity' ||
+        (!st.reach && (k > (st.small ? 1.1 : 1.5) || labelByDefault(n, st.small, st.dense))) ||
+        n.id === st.hoverId ||
+        n.id === st.selectedId)
     if (show) {
       const fs = (st.small ? 10 : 11) / k
       ctx.font = `600 ${fs}px ${SANS}`
@@ -320,12 +377,80 @@ export function makePainters(st: PaintState) {
         : n.value >= 6 || n.tela || n.kind !== 'person'
           ? 'rgba(226,231,242,.95)'
           : 'rgba(150,160,182,.95)'
-      ctx.fillText(n.label, x, y + r + 3.5 + 1 / k)
+      ctx.fillText(n.label, x, y + r + (n.kind === 'entity' ? 6 : 3.5) + 1 / k)
+      if (n.kind === 'entity') {
+        ctx.font = `700 ${8 / k}px ${MONO}`
+        ctx.fillStyle = 'rgba(200,212,236,.85)'
+        ctx.fillText('PUBLIC FIGURE', x, y + r + 6 + fs * 1.35)
+      }
     }
     ctx.restore()
   }
 
+  function paintRoute(l: GLink, ctx: CanvasRenderingContext2D, k: number) {
+    if (!st.reach || l.route !== st.reach.route || l.hop == null) return
+    const s = l.source
+    const t = l.target
+    if (typeof s !== 'object' || typeof t !== 'object') return
+    const p = hopProgress(l.hop)
+    if (p <= 0) return
+    const sx = s.x ?? 0
+    const sy = s.y ?? 0
+    const tx = t.x ?? 0
+    const ty = t.y ?? 0
+    const x2 = sx + (tx - sx) * p
+    const y2 = sy + (ty - sy) * p
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = 'rgba(255,190,80,0.16)'
+    ctx.lineWidth = 9 / Math.sqrt(k)
+    ctx.beginPath()
+    ctx.moveTo(sx, sy)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,226,150,0.95)'
+    ctx.lineWidth = 2 / Math.sqrt(k)
+    ctx.beginPath()
+    ctx.moveTo(sx, sy)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
+    const tm = now()
+    if (p < 1) glow(ctx, x2, y2, 22, [255, 232, 170], 1)
+    else
+      for (let i = 0; i < 2; i++) {
+        const q = (tm / 1500 + i / 2 + l.hop * 0.17) % 1
+        glow(ctx, sx + (tx - sx) * q, sy + (ty - sy) * q, 11, [255, 236, 180], 0.95)
+      }
+    ctx.restore()
+    if (p >= 1) {
+      const mx = (sx + tx) / 2
+      const my = (sy + ty) / 2
+      const mine = l.yours != null
+      const text = mine ? `YOU · ${l.yours}` : (l.band ?? '').toUpperCase()
+      const col = mine ? GOLD : (BAND_RGB[l.band ?? ''] ?? GOLD)
+      const fs = 8.5 / k
+      ctx.save()
+      ctx.font = `700 ${fs}px ${MONO}`
+      const w = ctx.measureText(text).width + 10 / k
+      const h = fs + 7 / k
+      ctx.beginPath()
+      ctx.roundRect(mx - w / 2, my - h / 2, w, h, 4 / k)
+      ctx.fillStyle = mine ? rgba(GOLD, 0.95) : 'rgba(9,13,24,.92)'
+      ctx.fill()
+      ctx.lineWidth = 1 / k
+      ctx.strokeStyle = rgba(col, 0.7)
+      ctx.stroke()
+      ctx.fillStyle = mine ? '#1a1205' : rgba(col, 1)
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(text, mx, my + 0.4 / k)
+      ctx.restore()
+    }
+  }
+
   function paintLink(l: GLink, ctx: CanvasRenderingContext2D, k: number) {
+    if (l.kind === 'route') return paintRoute(l, ctx, k)
     const s = l.source
     const t = l.target
     if (typeof s !== 'object' || typeof t !== 'object') return
@@ -351,6 +476,7 @@ export function makePainters(st: PaintState) {
       c = FAINT
     }
     if (t.value < st.minValue) a *= 0.2
+    if (st.reach) a *= 0.12
     ctx.save()
     ctx.globalAlpha = a
     ctx.strokeStyle = rgba(c, 1)
@@ -365,6 +491,7 @@ export function makePainters(st: PaintState) {
 
   function paintBackdrop(ctx: CanvasRenderingContext2D, k: number) {
     ctx.save()
+    if (st.reach) ctx.globalAlpha = 0.45
     const outer = SKY()
     for (const key of Object.keys(SECTOR_STYLE) as Sector[]) {
       const d = SECTOR_STYLE[key]
@@ -444,6 +571,7 @@ export function makePainters(st: PaintState) {
   }
 
   function pointer(n: GNode, color: string, ctx: CanvasRenderingContext2D) {
+    if (alphaOf(n) < 0.3) return
     ctx.fillStyle = color
     ctx.beginPath()
     ctx.arc(n.x ?? 0, n.y ?? 0, radiusOf(n, sizeBy()) + 4, 0, Math.PI * 2)
