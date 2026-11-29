@@ -1,7 +1,7 @@
 import { HttpsError, onCall } from "firebase-functions/https";
 import { isPostLive, parseMapNode, ProfileDoc, ProfilePost, ProfileV1Request, type ProfileV1Response, type PublicPostV1 } from "@tela/core";
 import { CALLABLE_INVOKER, ENFORCE_APP_CHECK } from "../config.ts";
-import { loadAdjacency, type Adjacency } from "../lib/adjacency.ts";
+import { forCaller, loadAdjacency, type Adjacency } from "../lib/adjacency.ts";
 import { edgeId, publicCard, requestId } from "../lib/people.ts";
 import { computeReach } from "../lib/reachRoutes.ts";
 import { dbFor, worldOf } from "../lib/world.ts";
@@ -42,7 +42,7 @@ export const profileV1 = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, memory: "5
 
   let allowed = connected || edgeSnap.exists || inbound.exists || outbound.exists || !myNodes.empty;
   if (!allowed) {
-    const adj: Adjacency = await loadAdjacency(world);
+    const adj: Adjacency = forCaller(world, await loadAdjacency(world), uid);
     const mine = (await db.doc(`adj/${uid}`).get()).get("out") as Record<string, { r: number; faint?: boolean }> | undefined;
     const view = { ...adj, [uid]: Object.fromEntries(Object.entries(mine ?? {}).filter(([k]) => k.startsWith("u:")).map(([k, e]) => [k.slice(2), e])) };
     allowed = distance(view, uid, target) != null;

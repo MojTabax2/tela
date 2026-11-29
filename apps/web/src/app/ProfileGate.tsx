@@ -34,7 +34,16 @@ export function ProfileGate() {
     if ((done && nodeCount > 0) || attempted.current.has(step)) return
     attempted.current.add(step)
     setSettingUp(true)
-    callEnterDemo()
+    const setUp = async () => {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const r = await callEnterDemo()
+        // Right after onboarding, the profile you just saved may not have reached the server
+        // yet ("needs onboarding"): wait a moment and ask again, so the map gets built.
+        if (!(done && r.needsOnboarding)) return
+        await new Promise((res) => setTimeout(res, 800 + attempt * 400))
+      }
+    }
+    setUp()
       .catch((e) => console.error('[demo] setup failed', e))
       .finally(() => setSettingUp(false))
   }, [world, status, nodesReady, done, nodeCount])

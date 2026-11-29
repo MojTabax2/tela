@@ -1,6 +1,6 @@
 import { HttpsError } from "firebase-functions/https";
 import { bandOf, findRoutes, graphFromAdjacency, ProfileDoc, profileNameParts, type ReachPersonV1, type ReachV1Response, type World } from "@tela/core";
-import { loadAdjacency, toEdges, type Adjacency } from "./adjacency.ts";
+import { forCaller, loadAdjacency, toEdges, type Adjacency } from "./adjacency.ts";
 import { dbFor } from "./world.ts";
 
 /**
@@ -11,7 +11,7 @@ import { dbFor } from "./world.ts";
 /** The routing graph as `uid` sees it: the cached world + your own latest links (+ how the demo template rates you). */
 export async function reachAdjacency(world: World, uid: string): Promise<Adjacency> {
   const db = dbFor(world);
-  const cached = await loadAdjacency(world);
+  const cached = forCaller(world, await loadAdjacency(world), uid);
   const adjacency: Adjacency = { ...cached, [uid]: toEdges((await db.doc(`adj/${uid}`).get()).get("out")) };
   if (world === "demo") {
     const inRatings = ((await db.doc("demoTemplate/you").get()).get("inRatings") ?? {}) as Record<string, number>;

@@ -1,7 +1,7 @@
 import { HttpsError, onCall } from "firebase-functions/https";
 import { bandOf, EXPAND_MAX_DEPTH, ExpandV1Request, hopStrength, ProfileDoc, type ExpandV1Response } from "@tela/core";
 import { CALLABLE_INVOKER, ENFORCE_APP_CHECK } from "../config.ts";
-import { loadAdjacency, type Adjacency } from "../lib/adjacency.ts";
+import { forCaller, loadAdjacency, type Adjacency } from "../lib/adjacency.ts";
 import { publicCard } from "../lib/people.ts";
 import { dbFor, worldOf } from "../lib/world.ts";
 
@@ -49,7 +49,7 @@ export const expandV1 = onCall({ enforceAppCheck: ENFORCE_APP_CHECK, memory: "51
   const me = await db.doc(`users/${uid}`).get();
   if (!ProfileDoc.safeParse(me.data() ?? {}).data?.onboarded) throw new HttpsError("failed-precondition", "Finish your profile first.");
 
-  const adj = await loadAdjacency(world);
+  const adj = forCaller(world, await loadAdjacency(world), uid);
   // Your own links are read fresh (the cache may predate a connection you just made).
   const mine = (await db.doc(`adj/${uid}`).get()).get("out") as Record<string, { r: number; faint?: boolean }> | undefined;
   const view: Adjacency = { ...adj, [uid]: Object.fromEntries(Object.entries(mine ?? {}).filter(([k]) => k.startsWith("u:")).map(([k, e]) => [k.slice(2), e])) };

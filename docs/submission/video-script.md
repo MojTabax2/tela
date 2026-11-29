@@ -1,6 +1,6 @@
 # Demo video (≤ 3:00)
 
-Record in Chrome desktop at 1440×900 or larger, on https://tela-be8bc.web.app, in Demo mode, with on-device AI enabled (Chrome flag on, model downloaded). Press **Reset demo** on Me before recording so the Feed and Inbox are fresh. Keep the AI activity panel on (Me → "Show how Tela's AI works"). Upload to YouTube (unlisted or public) and paste the link on Devpost.
+Record in Chrome desktop at 1440×900 or larger, on https://tela-be8bc.web.app, in Demo mode, with on-device AI enabled (Chrome flag on, model downloaded). Press **Reset demo** on Me before recording so the Feed and Inbox are fresh. Keep the AI activity panel on (Me → "Show how Tela's AI works"). Upload to YouTube as **public** (the rules require a publicly visible YouTube video) and paste the link on Devpost.
 
 | Time | On screen | Voice-over |
 |---|---|---|
