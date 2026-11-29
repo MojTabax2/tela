@@ -31,7 +31,8 @@ export const Contact = z.object({
 });
 export type Contact = z.infer<typeof Contact>;
 
-export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed"] as const;
+/** Where a node came from. "profile": mirrored from your own profile (your workplace). */
+export const NODE_SOURCES = ["manual", "linkedin", "backfill", "seed", "profile"] as const;
 
 const NodeBase = z.object({
   name: z.string().trim().min(1).max(120),

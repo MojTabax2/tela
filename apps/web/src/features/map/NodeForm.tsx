@@ -12,11 +12,22 @@ import {
   PLACE_TYPES,
   valuePrior,
   VALUE_MANUAL_MIN,
+  checkBirthday,
+  checkEmail,
+  checkName,
+  checkOptionalName,
+  checkPhone,
+  checkWebsite,
+  formatPhone,
   type ConnectionType,
   type FamilySubtype,
   type NodeTrait,
   type PlaceType,
+  type Social,
 } from '@tela/core'
+import { SocialsEditor } from '../../components/SocialsEditor.tsx'
+import { cleanSocials } from '../../lib/socials.ts'
+import { LOCAL_COUNTRY } from '../../lib/locale.ts'
 import { runAi, type AiResult } from '../../ai/index.ts'
 import { structureTraitTask } from '../../ai/tasks/structureTrait.ts'
 import { suggestValueTask, type ValueSuggestion } from '../../ai/tasks/suggestValue.ts'
@@ -27,7 +38,6 @@ import { ValueBar } from './parts.tsx'
 
 const PERSON_TYPES = CONNECTION_TYPES.filter((t) => t !== 'linkedin')
 const PLACE_KINDS = PLACE_TYPES.filter((t) => t !== 'linkedin')
-const SOCIAL_PLATFORMS = ['Instagram', 'LinkedIn', 'X', 'Bluesky', 'GitHub', 'Other'] as const
 const PLACE_PRIOR = 5
 
 interface Props {
@@ -69,12 +79,12 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
   const firstEmail = person?.contacts.find((c) => c.kind === 'email')
   const firstPhone = person?.contacts.find((c) => c.kind === 'phone')
   const [email, setEmail] = useState(firstEmail?.value ?? '')
-  const [phone, setPhone] = useState(firstPhone?.value ?? '')
+  const [phone, setPhone] = useState(firstPhone ? formatPhone(firstPhone.value) : '')
   const [dob, setDob] = useState(person?.dob ?? '')
-  const firstSocial = e?.socials[0]
-  const [platform, setPlatform] = useState(firstSocial?.platform ?? 'Instagram')
-  const [handle, setHandle] = useState(firstSocial?.handle ?? '')
+  const [socials, setSocials] = useState<Social[]>(e?.socials.length ? e.socials : [{ platform: 'Instagram', handle: '' }])
   const [website, setWebsite] = useState(placeNode?.website ?? '')
+  const [errors, setErrors] = useState<Partial<Record<'firstName' | 'lastName' | 'name' | 'email' | 'phone' | 'dob' | 'website' | 'socials', string>>>({})
+  const [submitted, setSubmitted] = useState(false)
   const [newsPull, setNewsPull] = useState(e?.newsPull ?? false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,19 +143,60 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
     }
   }
 
+  /** Checks every field; returns cleaned values or records inline errors. */
+  const validate = () => {
+    const errs: typeof errors = {}
+    const out = { firstName: '', lastName: '', name: '', email: '', phone: '', dob: '', website: '', socials: [] as Social[] }
+    if (kind === 'person') {
+      const f = checkName(firstName, 'First name')
+      if (f.ok) out.firstName = f.value
+      else errs.firstName = f.error
+      const l = checkOptionalName(lastName)
+      if (l.ok) out.lastName = l.value
+      else errs.lastName = l.error
+      if (email.trim()) {
+        const c = checkEmail(email)
+        if (c.ok) out.email = c.value
+        else errs.email = c.error
+      }
+      if (phone.trim()) {
+        const c = checkPhone(phone, LOCAL_COUNTRY)
+        if (c.ok) out.phone = c.value.e164
+        else errs.phone = c.error
+      }
+      if (dob) {
+        const c = checkBirthday(dob)
+        if (c.ok) out.dob = c.value
+        else errs.dob = c.error
+      }
+    } else {
+      if (!placeName.trim()) errs.name = 'Name is required'
+      out.name = placeName.trim().replace(/\s+/g, ' ')
+      if (website.trim()) {
+        const c = checkWebsite(website)
+        if (c.ok) out.website = c.value
+        else errs.website = c.error
+      }
+    }
+    const s = cleanSocials(socials)
+    if (s.ok) out.socials = s.value
+    else errs.socials = s.error
+    setErrors(errs)
+    return Object.keys(errs).length ? null : out
+  }
+
   const onSubmit = async (ev: FormEvent) => {
     ev.preventDefault()
+    setSubmitted(true)
     if (!uid) return
-    const socials = [
-      ...(handle.trim() ? [{ platform, handle: handle.trim().replace(/^@/, '') }] : []),
-      ...(e?.socials.slice(1) ?? []),
-    ]
+    const v = validate()
+    if (!v) return
     const base = {
       value: normalizeValue(value, kind === 'person' ? VALUE_MANUAL_MIN : 0.5),
       valueReason: valueReason || undefined,
       description: description.trim() || undefined,
       traits,
-      socials,
+      socials: v.socials,
       newsPull,
       linkStatus: e?.linkStatus ?? 'none',
       linkedUid: e?.linkedUid,
@@ -158,20 +209,20 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
         ? {
             ...base,
             kind: 'person' as const,
-            name: displayName(firstName, lastName),
-            firstName: firstName.trim(),
-            lastName: lastName.trim() || undefined,
+            name: displayName(v.firstName, v.lastName),
+            firstName: v.firstName,
+            lastName: v.lastName || undefined,
             type: ptype,
             subtype: ptype === 'family' ? subtype : undefined,
             placeId: placeId || undefined,
-            dob: dob || undefined,
+            dob: v.dob || undefined,
             contacts: [
-              ...(email.trim() ? [{ kind: 'email' as const, value: email.trim().toLowerCase() }] : []),
-              ...(phone.trim() ? [{ kind: 'phone' as const, value: phone.trim() }] : []),
+              ...(v.email ? [{ kind: 'email' as const, value: v.email }] : []),
+              ...(v.phone ? [{ kind: 'phone' as const, value: v.phone }] : []),
               ...(person?.contacts.filter((c) => c !== firstEmail && c !== firstPhone) ?? []),
             ],
           }
-        : { ...base, kind: 'place' as const, name: placeName.trim(), type: placeType, website: website.trim() || undefined }
+        : { ...base, kind: 'place' as const, name: v.name, type: placeType, website: v.website || undefined }
     const parsed = MapNode.safeParse(candidate)
     if (!parsed.success) {
       setError(parsed.error.issues.map((i) => `${i.path.join('.') || 'node'}: ${i.message}`).join(' · '))
@@ -200,15 +251,15 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
 
       {kind === 'person' ? (
         <div className="grid grid-cols-2 gap-2">
-          <Field label="First name">
-            <input className="input" value={firstName} onChange={(ev) => setFirstName(ev.target.value)} autoFocus required maxLength={60} placeholder="Linus" />
+          <Field label="First name" error={errors.firstName}>
+            <input className="input" value={firstName} onChange={(ev) => setFirstName(ev.target.value)} autoFocus required maxLength={60} placeholder="Linus" aria-invalid={!!errors.firstName} />
           </Field>
-          <Field label="Last name" hint="optional">
-            <input className="input" value={lastName} onChange={(ev) => setLastName(ev.target.value)} maxLength={60} placeholder="Engelbart" />
+          <Field label="Last name" hint="optional" error={errors.lastName}>
+            <input className="input" value={lastName} onChange={(ev) => setLastName(ev.target.value)} maxLength={60} placeholder="Engelbart" aria-invalid={!!errors.lastName} />
           </Field>
         </div>
       ) : (
-        <Field label="Name">
+        <Field label="Name" error={errors.name}>
           <input className="input" value={placeName} onChange={(ev) => setPlaceName(ev.target.value)} autoFocus required maxLength={120} placeholder="Northwind Labs" />
         </Field>
       )}
@@ -270,11 +321,32 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
       {kind === 'person' && (
         <div className={`mb-3 rounded-xl border p-3 ${hasContact ? 'border-line' : 'border-gold/40 bg-gold/[0.04]'}`}>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Email">
-              <input className="input" type="email" value={email} onChange={(ev) => setEmail(ev.target.value)} placeholder="linus@example.com" />
+            <Field label="Email" error={errors.email}>
+              <input
+                className="input"
+                type="email"
+                value={email}
+                onChange={(ev) => setEmail(ev.target.value)}
+                onBlur={() => email.trim() && setErrors((er) => ({ ...er, email: checkEmailError(email) }))}
+                placeholder="linus@example.com"
+                aria-invalid={!!errors.email}
+              />
             </Field>
-            <Field label="Phone">
-              <input className="input" type="tel" value={phone} onChange={(ev) => setPhone(ev.target.value)} placeholder="+1 415 555 0100" />
+            <Field label="Phone" error={errors.phone}>
+              <input
+                className="input"
+                type="tel"
+                value={phone}
+                onChange={(ev) => setPhone(ev.target.value)}
+                onBlur={() => {
+                  if (!phone.trim()) return setErrors((er) => ({ ...er, phone: undefined }))
+                  const c = checkPhone(phone, LOCAL_COUNTRY)
+                  if (c.ok) setPhone(c.value.display)
+                  setErrors((er) => ({ ...er, phone: c.ok ? undefined : c.error }))
+                }}
+                placeholder="+1 415 555 0100"
+                aria-invalid={!!errors.phone}
+              />
             </Field>
           </div>
           <p className={`-mt-1 text-[12px] ${hasContact ? 'text-ink-3' : 'text-gold'}`}>
@@ -284,6 +356,14 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
           </p>
         </div>
       )}
+
+      <div className={`mb-3 rounded-xl border p-3 ${socials.some((s) => s.handle.trim()) ? 'border-line' : 'border-gold/25'}`}>
+        <span className="field-label">
+          Socials <span>{kind === 'person' ? 'helps confirm it’s really them' : 'for news'}</span>
+        </span>
+        <SocialsEditor value={socials} onChange={setSocials} max={4} showErrors={submitted} />
+        {errors.socials && <p className="mt-1 text-[12px] text-coral">{errors.socials}</p>}
+      </div>
 
       <div className="card mb-3 p-3">
         <div className="flex items-center justify-between">
@@ -362,34 +442,27 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
         </Field>
       )}
 
-      <details className="mb-3 rounded-xl border border-line px-3 py-2" open={!!(dob || handle || website)}>
-        <summary className="cursor-pointer font-mono text-[10.5px] font-semibold tracking-[0.12em] text-ink-3 uppercase">
-          {kind === 'person' ? 'Birthday and socials' : 'Website and socials'}
-        </summary>
-        <div className="mt-2">
-          {kind === 'person' ? (
-            <Field label="Birthday" hint="for reminders">
-              <input className="input" type="date" value={dob} onChange={(ev) => setDob(ev.target.value)} />
-            </Field>
-          ) : (
-            <Field label="Website">
-              <input className="input" value={website} onChange={(ev) => setWebsite(ev.target.value)} placeholder="northwind.example" />
-            </Field>
-          )}
-          <div className="grid grid-cols-[110px_1fr] gap-2">
-            <Field label="Social">
-              <select className="input" value={platform} onChange={(ev) => setPlatform(ev.target.value)}>
-                {SOCIAL_PLATFORMS.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Handle">
-              <input className="input" value={handle} onChange={(ev) => setHandle(ev.target.value)} placeholder="@handle" />
-            </Field>
-          </div>
-        </div>
-      </details>
+      {kind === 'person' ? (
+        <Field label="Birthday" hint="for reminders" error={errors.dob}>
+          <input className="input" type="date" value={dob} onChange={(ev) => setDob(ev.target.value)} aria-invalid={!!errors.dob} />
+        </Field>
+      ) : (
+        <Field label="Website" error={errors.website}>
+          <input
+            className="input"
+            value={website}
+            onChange={(ev) => setWebsite(ev.target.value)}
+            onBlur={() => {
+              if (!website.trim()) return
+              const c = checkWebsite(website)
+              if (c.ok) setWebsite(c.value)
+              setErrors((er) => ({ ...er, website: c.ok ? undefined : c.error }))
+            }}
+            placeholder="northwind.example"
+            aria-invalid={!!errors.website}
+          />
+        </Field>
+      )}
 
       <label className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5">
         <span>
@@ -412,7 +485,7 @@ export function NodeForm({ kind, existing, places, onSaved, onCancel }: Props) {
   )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string | undefined; children: ReactNode }) {
+function Field({ label, hint, error, children }: { label: string; hint?: string | undefined; error?: string | undefined; children: ReactNode }) {
   return (
     <label className="mb-3 block">
       <span className="field-label">
@@ -420,6 +493,12 @@ function Field({ label, hint, children }: { label: string; hint?: string | undef
         {hint && <span>{hint}</span>}
       </span>
       {children}
+      {error && <span className="mt-1 block text-[12px] text-coral">{error}</span>}
     </label>
   )
+}
+
+function checkEmailError(email: string): string | undefined {
+  const c = checkEmail(email)
+  return c.ok ? undefined : c.error
 }

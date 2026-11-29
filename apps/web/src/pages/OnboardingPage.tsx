@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { FACT_MAX, FACT_MIN, OnboardingInput, splitName, type StructuredTrait } from '@tela/core'
+import { checkEmail, checkName, checkOptionalName, FACT_MAX, FACT_MIN, OnboardingInput, splitName, type StructuredTrait } from '@tela/core'
 import { runAi, type AiResult } from '../ai/index.ts'
 import { useAiInsights } from '../ai/insights.ts'
 import { structureTraitTask } from '../ai/tasks/structureTrait.ts'
@@ -43,9 +43,16 @@ export function OnboardingPage() {
   )
   const issues = useMemo(() => {
     const out: Partial<Record<Field, string>> = {}
+    // Format checks first (clearer messages), then the gate schema.
+    const f = checkName(firstName, 'First name')
+    if (!f.ok) out.firstName = f.error
+    const l = checkOptionalName(lastName)
+    if (!l.ok) out.lastName = l.error
+    const em = checkEmail(email)
+    if (!em.ok) out.email = em.error
     if (!parsed.success) for (const i of parsed.error.issues) out[i.path[0] as Field] ??= i.message
     return out
-  }, [parsed])
+  }, [parsed, firstName, lastName, email])
   const okCount = (['firstName', 'dob', 'email', 'fact'] as const).filter((f) => !issues[f]).length
 
   // Structure the fact on-device once typing pauses.
@@ -70,8 +77,8 @@ export function OnboardingPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setTouched({ firstName: true, dob: true, email: true, fact: true })
-    if (!parsed.success) return
+    setTouched({ firstName: true, lastName: true, dob: true, email: true, fact: true })
+    if (!parsed.success || Object.keys(issues).length) return
     setSaving(true)
     setError(null)
     try {
@@ -113,8 +120,8 @@ export function OnboardingPage() {
           <Labeled label="First name" hint={fromGoogle && fromName.firstName && firstName === fromName.firstName ? 'from Google' : undefined} error={show('firstName')}>
             <input className="input" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, firstName: true }))} autoComplete="given-name" aria-invalid={!!show('firstName')} />
           </Labeled>
-          <Labeled label="Last name" hint="optional">
-            <input className="input" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+          <Labeled label="Last name" hint="optional" error={show('lastName')}>
+            <input className="input" value={lastName} onChange={(e) => setLastName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, lastName: true }))} autoComplete="family-name" aria-invalid={!!show('lastName')} />
           </Labeled>
         </div>
         <Labeled label="Date of birth" hint="private" error={show('dob')}>

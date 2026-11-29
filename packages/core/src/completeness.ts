@@ -43,13 +43,13 @@ export function profileCompleteness(p: ProfileDoc | null | undefined): Completen
     { key: "fact", label: "Interesting fact", why: "A conversation starter for introductions", weight: 8, done: has(p?.fact?.text) },
     { key: "phone", label: "Phone number", why: "Friends who saved your number can find you on Tela", weight: 10, done: has(p?.phones) },
     { key: "work", label: "Where you work", why: "Coworkers find you, and Reach can route through your work", weight: 10, done: has(p?.work?.company) },
-    { key: "social", label: "A social handle", why: "A strong signal that a match is really you", weight: 10, done: socials >= 1 },
+    { key: "social", label: "A social handle", why: "The strongest signal that a match is really you", weight: 12, done: socials >= 1 },
     { key: "city", label: "City", why: "Helps tell you apart and pick introductions near you", weight: 8, done: has(p?.city) },
     { key: "interests", label: "Three interests", why: "Shared interests make introductions warmer", weight: 8, done: (p?.interests?.length ?? 0) >= 3 },
     { key: "lastName", label: "Last name", why: "Makes you findable by people who know you", weight: 6, done: has(lastName) },
-    { key: "school", label: "School", why: "Classmates can find you", weight: 6, done: has(p?.school) },
-    { key: "bio", label: "A line about you", why: "What your connections see on your card", weight: 6, done: has(p?.bio) },
-    { key: "social2", label: "A second social handle", why: "Two handles make matching nearly certain", weight: 4, done: socials >= 2 },
+    { key: "school", label: "School", why: "Classmates can find you", weight: 4, done: has(p?.school) },
+    { key: "bio", label: "A line about you", why: "What your connections see on your card", weight: 4, done: has(p?.bio) },
+    { key: "social2", label: "A second social handle", why: "Two handles make matching nearly certain", weight: 6, done: socials >= 2 },
   ]);
 }
 
@@ -71,14 +71,14 @@ export function nodeCompleteness(n: MapNode, attachedCount = 0): Completeness {
       key: "contact",
       label: "Email or phone",
       why: `Add ${first}'s email or phone. It's how Tela connects you when ${first} joins`,
-      weight: 30,
+      weight: 25,
       done: n.contacts.length > 0,
     },
     { key: "lastName", label: "Last name", why: `Add ${first}'s last name so Tela can match them to a profile`, weight: 10, done: has(n.lastName) },
     { key: "birthday", label: "Birthday", why: `Add ${first}'s birthday and Tela reminds you in time`, weight: 10, done: has(n.dob) },
     { key: "trait", label: "A trait", why: `Add something ${first} loves or can't stand; it powers gift ideas`, weight: 10, done: n.traits.length > 0 },
     { key: "description", label: "Notes", why: `Add how you know ${first}`, weight: 10, done: has(n.description) },
-    { key: "social", label: "A social handle", why: `Add ${first}'s handle to confirm it's really them`, weight: 10, done: n.socials.length > 0 },
+    { key: "social", label: "A social handle", why: `Add ${first}'s handle so Tela can be sure it's really them`, weight: 15, done: n.socials.length > 0 },
   ]);
 }
 

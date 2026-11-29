@@ -79,16 +79,18 @@ describe("map nodes", () => {
 });
 
 describe("lighting up", () => {
-  it("scores a fresh profile at about a third and points at the phone next", () => {
+  it("scores a fresh profile at about a third and points at a social handle next", () => {
     const c = profileCompleteness({ firstName: "Sam", dob: "1994-06-12", email: "s@x.io", fact: { text: "Sailed", visible: true } });
     expect(c.score).toBe(32);
-    expect(c.next?.key).toBe("phone");
+    expect(c.next?.key).toBe("social");
+    expect(c.items.reduce((s, i) => s + i.weight, 0)).toBe(100);
   });
 
   it("asks for contact details first on a new person", () => {
     const n = MapNode.parse({ kind: "person", name: "Linus", firstName: "Linus", type: "friend", value: 6 });
     const c = nodeCompleteness(n);
     expect(c.score).toBe(20);
+    expect(c.items.reduce((s, i) => s + i.weight, 0)).toBe(100);
     expect(c.next?.key).toBe("contact");
     expect(c.next?.why).toContain("Linus");
   });

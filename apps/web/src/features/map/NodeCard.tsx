@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
-import { nodeCompleteness, profileCompleteness, type Completeness, type ProfileDoc } from '@tela/core'
+import { formatPhone, nodeCompleteness, profileCompleteness, type Completeness, type ProfileDoc } from '@tela/core'
 import type { StoredNode } from '../../data/repos/nodes.ts'
 import type { GNode } from '../../map/layout.ts'
 import { SECTOR_STYLE } from '../../map/theme.ts'
@@ -11,13 +11,15 @@ import { Medal, SentimentTag, ValueBar, ValueReadout } from './parts.tsx'
 interface Props {
   node: GNode
   all: StoredNode[]
+  /** This place mirrors your workplace from your profile. */
+  isWorkplace?: boolean
   onEdit: () => void
   onDelete: () => Promise<void>
   onOpen: (id: string) => void
 }
 
 /** The node card in the HUD panel. Everything here is private to you. */
-export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
+export function NodeCard({ node, all, isWorkplace = false, onEdit, onDelete, onOpen }: Props) {
   const [tab, setTab] = useState<'overview' | 'traits'>('overview')
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -67,6 +69,11 @@ export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
 
       {tab === 'overview' ? (
         <div className="text-[13px]">
+          {isWorkplace && (
+            <p className="mb-2 rounded-lg border border-line px-2.5 py-1.5 text-[12px] text-ink-2">
+              Your workplace, from your profile. Attach coworkers to it with “Through”.
+            </p>
+          )}
           {n.description && <p className="mb-2 whitespace-pre-wrap text-ink-2">{n.description}</p>}
           {place && (
             <Row k="Via">
@@ -79,7 +86,7 @@ export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
             n.contacts.map((c) => (
               <Row key={c.value} k={c.kind === 'email' ? 'Email' : 'Phone'}>
                 <span className="inline-flex items-center gap-1.5">
-                  {c.kind === 'email' ? <Mail size={12} /> : <Phone size={12} />} {c.value}
+                  {c.kind === 'email' ? <Mail size={12} /> : <Phone size={12} />} {c.kind === 'phone' ? formatPhone(c.value) : c.value}
                 </span>
               </Row>
             ))}

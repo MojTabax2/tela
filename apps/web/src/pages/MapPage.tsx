@@ -188,6 +188,7 @@ export function MapPage() {
               key={selected.id}
               node={selected}
               all={nodes}
+              isWorkplace={!!profile?.workNodeId && profile.workNodeId === selected.id}
               onOpen={openNode}
               onEdit={() => setPanel({ mode: 'edit', kind: selected.kind === 'place' ? 'place' : 'person', id: selected.id })}
               onDelete={async () => {

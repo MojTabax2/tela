@@ -101,6 +101,8 @@ export const ProfileDoc = ProfileDetails.partial().extend({
   fact: ProfileFact.optional(),
   onboarded: z.boolean().optional(),
   findable: z.record(z.string(), z.boolean()).optional(),
+  /** The place node on your map that mirrors your current workplace (kept in sync from Me). */
+  workNodeId: z.string().optional(),
 });
 export type ProfileDoc = z.infer<typeof ProfileDoc>;
 

@@ -1,5 +1,15 @@
-import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, type Firestore, type Unsubscribe } from 'firebase/firestore'
-import { displayName, OnboardingInput, ProfileDetails, ProfileDoc, ProfileFact } from '@tela/core'
+import {
+  collection,
+  deleteField,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  writeBatch,
+  type Firestore,
+  type Unsubscribe,
+} from 'firebase/firestore'
+import { displayName, MapNode, OnboardingInput, ProfileDetails, ProfileDoc, ProfileFact } from '@tela/core'
 
 export type { ProfileDoc }
 
@@ -46,15 +56,51 @@ export async function completeOnboarding(
   )
 }
 
-/** Saves the rest of your profile (Me). The display name follows first + last. */
+/** What saving your profile should do to the workplace on your map. */
+export type WorkplaceAction =
+  | { kind: 'none' }
+  /** Add your workplace as a place node (first time, or a new job). */
+  | { kind: 'create'; company: string; title?: string | undefined }
+  /** Same place, corrected name. */
+  | { kind: 'rename'; nodeId: string; company: string }
+  /** A place with that name is already on your map: link to it instead of duplicating. */
+  | { kind: 'adopt'; nodeId: string }
+
+/**
+ * Saves the rest of your profile (Me) and keeps your workplace on the map, atomically.
+ * The display name follows first + last.
+ */
 export async function saveProfileDetails(
   db: Firestore,
   uid: string,
   details: ProfileDetails,
   extra: { dob?: string; fact?: ProfileFact } = {},
+  workplace: WorkplaceAction = { kind: 'none' },
 ): Promise<void> {
   const data = ProfileDetails.parse(details)
-  await setDoc(
+  const batch = writeBatch(db)
+  let workNodeId: string | undefined
+  if (workplace.kind === 'create') {
+    const ref = doc(collection(db, 'users', uid, 'nodes'))
+    batch.set(ref, {
+      ...MapNode.parse({
+        kind: 'place',
+        type: 'work',
+        name: workplace.company,
+        value: 7,
+        description: workplace.title ? `Where you work as ${workplace.title}.` : 'Where you work.',
+        source: 'profile',
+      }),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+    workNodeId = ref.id
+  } else if (workplace.kind === 'rename') {
+    batch.update(doc(db, 'users', uid, 'nodes', workplace.nodeId), { name: workplace.company, updatedAt: serverTimestamp() })
+  } else if (workplace.kind === 'adopt') {
+    workNodeId = workplace.nodeId
+  }
+  batch.set(
     doc(db, 'users', uid),
     {
       ...data,
@@ -65,9 +111,11 @@ export async function saveProfileDetails(
       bio: data.bio || deleteField(),
       work: data.work?.company || data.work?.title ? data.work : deleteField(),
       ...extra,
+      ...(workNodeId ? { workNodeId } : {}),
       name: displayName(data.firstName, data.lastName),
       updatedAt: serverTimestamp(),
     },
     { merge: true },
   )
+  await batch.commit()
 }
