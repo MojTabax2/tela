@@ -19,6 +19,7 @@ export function MapSearch({ nodes, onPick }: { nodes: readonly StoredNode[]; onP
     ? nodes
         .filter((s) => {
           const n = s.node
+          if (n.hidden) return false
           return fold(n.name).includes(query) || (n.kind === 'person' && fold(n.role ?? '').includes(query))
         })
         .sort((a, b) => Number(!fold(a.node.name).startsWith(query)) - Number(!fold(b.node.name).startsWith(query)) || b.node.value - a.node.value)

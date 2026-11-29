@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, Search, UserCheck, X } from 'lucide-react'
+import { Plus, Search, Sparkles, UserCheck, X } from 'lucide-react'
 import { callFind } from '../../data/callables.ts'
 import { useMyData } from '../../data/myData.ts'
 import {
@@ -32,6 +32,7 @@ import { cleanSocials } from '../../lib/socials.ts'
 import { LOCAL_COUNTRY } from '../../lib/locale.ts'
 import { runAi, type AiResult } from '../../ai/index.ts'
 import { structureTraitTask } from '../../ai/tasks/structureTrait.ts'
+import { smartAddTask } from '../../ai/tasks/smartAdd.ts'
 import { suggestValueTask, type ValueSuggestion } from '../../ai/tasks/suggestValue.ts'
 import { suggestGravityTask, type GravitySuggestion } from '../../ai/tasks/suggestGravity.ts'
 import { createNode, updateNode, type StoredNode } from '../../data/repos/nodes.ts'
@@ -281,6 +282,39 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel, o
   // Already linked to one of your stars: say so instead of offering a duplicate.
   const already = onTela ? allNodes.find((x) => x.node.linkedUid === onTela.uid && x.id !== existing?.id) : undefined
 
+  // Smart add: describe them in a sentence; the private AI fills in the form (you review and save).
+  const [smartText, setSmartText] = useState('')
+  const [smartBusy, setSmartBusy] = useState(false)
+  const [smartNote, setSmartNote] = useState<string | null>(null)
+  const runSmartAdd = async () => {
+    const text = smartText.trim()
+    if (!text) return
+    setSmartBusy(true)
+    setSmartNote(null)
+    try {
+      const r = (await runAi(smartAddTask, { text })).data
+      if (r.firstName) setFirstName(r.firstName)
+      if (r.lastName) setLastName(r.lastName)
+      if (r.role) setRole(r.role)
+      onType(r.relation)
+      setValue(Math.round(r.closeness * 2) / 2)
+      setValueTouched(true)
+      setValueReason('From your note')
+      const placeHit = r.place ? places.find((pl) => pl.node.name.toLowerCase().includes(r.place.toLowerCase()) || r.place.toLowerCase().includes(pl.node.name.toLowerCase())) : undefined
+      if (placeHit) setPlaceId(placeHit.id)
+      if (r.email && checkEmail(r.email).ok) setEmail(r.email)
+      if (r.phone && checkPhone(r.phone, LOCAL_COUNTRY).ok) setPhone(r.phone)
+      if (/^\d{4}-\d{2}-\d{2}$/.test(r.birthday)) setDob(r.birthday)
+      if (r.traits.length) setTraits((ts) => [...ts, ...r.traits.filter((t) => !ts.some((x) => x.text === t.text)).map((t) => ({ text: t.text, sentiment: t.sentiment, source: 'manual' }))])
+      if (!description.trim()) setDescription(r.place && !placeHit ? `${text}\n(Known from ${r.place}.)` : text)
+      setSmartNote('Filled in from your note. Check it over, then add them.')
+    } catch {
+      setSmartNote("Couldn't read that right now. Fill in the form below.")
+    } finally {
+      setSmartBusy(false)
+    }
+  }
+
   const onSubmit = async (ev: FormEvent) => {
     ev.preventDefault()
     setSubmitted(true)
@@ -358,6 +392,26 @@ export function NodeForm({ kind, existing, prefill, places, onSaved, onCancel, o
         </button>
       )}
       <p className="hud-label mb-3">{existing ? `Edit ${kind}` : kind === 'person' ? 'Add a person' : 'Add a place'}</p>
+      {kind === 'person' && !existing && !pre && (
+        <div className="mb-3 rounded-xl border border-device/40 bg-device/[0.05] p-3">
+          <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-device uppercase">
+            <Sparkles size={12} /> Smart add
+          </p>
+          <textarea
+            className="input mt-2 min-h-[56px] text-[12.5px]"
+            value={smartText}
+            onChange={(ev) => setSmartText(ev.target.value)}
+            maxLength={600}
+            placeholder="Met Dana Kim at NeurIPS, PM at Northwind, loves bouldering, birthday 1994-03-03"
+          />
+          <div className="mt-1.5 flex items-center gap-2">
+            <button type="button" className="btn btn-sm" disabled={smartBusy || !smartText.trim()} onClick={() => void runSmartAdd()}>
+              <Sparkles size={12} /> {smartBusy ? 'Reading…' : 'Fill in the form'}
+            </button>
+            <span className="text-[11.5px] text-ink-3">{smartNote ?? 'Stays private: read on your device when possible.'}</span>
+          </div>
+        </div>
+      )}
       {onTela && already && (
         <p className="mb-3 rounded-xl border border-line px-3 py-2 text-[12.5px] text-ink-2">
           {onTela.name} is on Tela and already on your map as <b className="text-ink">{already.node.name}</b>.

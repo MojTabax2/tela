@@ -207,6 +207,14 @@ export type QrConnectV1Response = z.infer<typeof QrConnectV1Response>;
 export const DECLINE = { firstCap: 7, step: 2, blockedBelow: 5, waitDays: 14 } as const;
 export const capAfterDeclines = (n: number) => DECLINE.firstCap - DECLINE.step * Math.max(0, n - 1);
 
+/** Secret crush on a linked Tela user (`on` omitted: just read your current state for them). */
+export const CrushV1Request = z.object({ nodeId: z.string().min(1).max(128), on: z.boolean().optional() });
+export type CrushV1Request = z.infer<typeof CrushV1Request>;
+/** "mutual": both told; "unavailable": they have a confirmed partner; "secret": saved, silent; "off": none. */
+export const CrushV1Response = z.object({ status: z.enum(["mutual", "unavailable", "secret", "off"]) });
+export type CrushV1Response = z.infer<typeof CrushV1Response>;
+export const CRUSH = { maxActive: 3, changeEveryHours: 24 } as const;
+
 export const CALLABLES = {
   setWorld: "setWorldV1",
   enterDemo: "enterDemoV1",
@@ -218,4 +226,5 @@ export const CALLABLES = {
   find: "findV1",
   qr: "qrV1",
   qrConnect: "qrConnectV1",
+  crush: "crushV1",
 } as const;

@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { StoredNews } from '../../data/repos/news.ts'
 import { Birthdays } from '../news/Events.tsx'
 import { LinkActions } from './LinkActions.tsx'
+import { CrushToggle } from '../people/CrushToggle.tsx'
+import { LinkedInAnchor } from '../linkedin/LinkedInAnchor.tsx'
 import { useProfile } from '../../data/profiles.ts'
 import { PersonProfile } from '../people/PersonProfile.tsx'
 import { NewsCard } from '../news/NewsCard.tsx'
@@ -97,6 +99,7 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
       {n.gravityReason && <p className="mt-1 text-[12px] text-ink-2">Gravity, from your notes: {n.gravityReason}</p>}
 
       <Charted completeness={completeness} onEdit={onEdit} />
+      {n.kind === 'person' && n.linkStatus === 'confirmed' && n.linkedUid && n.type !== 'family' && <CrushToggle key={s.id} nodeId={s.id} first={n.firstName} />}
       {!isWorkplace && !n.publicEntityId && !(n.kind === 'place' && n.type === 'linkedin') && (
         <LinkActions
           stored={s}
@@ -140,6 +143,7 @@ export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, on
         </div>
       ) : tab === 'overview' ? (
         <div className="text-[13px]">
+          {n.kind === 'place' && n.type === 'linkedin' && <LinkedInAnchor anchorId={s.id} />}
           {node.stored && (
             <div className="mb-3">
               <Birthdays nodes={[node.stored]} />

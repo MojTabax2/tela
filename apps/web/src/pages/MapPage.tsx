@@ -18,6 +18,7 @@ import { NodeForm, type NodePrefill } from '../features/map/NodeForm.tsx'
 import { OtherCard } from '../features/map/OtherCard.tsx'
 import { FindPanel } from '../features/people/FindPanel.tsx'
 import { OnTelaNudge } from '../features/people/OnTelaNudge.tsx'
+import { CrushMatches } from '../features/people/CrushMatches.tsx'
 import { RequestPanel } from '../features/people/RequestPanel.tsx'
 import { KeepCard } from '../features/me/YourNews.tsx'
 import { acceptSuggestion } from '../features/news/accept.ts'
@@ -383,6 +384,7 @@ export function MapPage() {
           {notice && <p className="mb-3 rounded-lg border border-device/40 bg-device/[0.06] px-3 py-2 text-[12.5px] text-ink-2">{notice}</p>}
           {panel.mode === 'feed' && (
             <div className="space-y-5">
+              <CrushMatches onOpen={openNode} />
               <OnTelaNudge onOpen={openNode} />
               {warm.length > 0 && (
                 <section className="rounded-xl border border-[#5fc8f0]/30 bg-[#5fc8f0]/[0.04] p-3 text-[12.5px]">

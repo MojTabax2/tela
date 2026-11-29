@@ -1,0 +1,51 @@
+import { z } from 'zod'
+import { CONNECTION_TYPES, TEXT_MAX, TRAIT_SENTIMENTS } from '@tela/core'
+import type { AiTask } from '../task.ts'
+
+const RELATIONS = CONNECTION_TYPES.filter((t) => t !== 'linkedin')
+
+export const SmartAdd = z.object({
+  firstName: z.string().max(60),
+  lastName: z.string().max(60),
+  role: z.string().max(120),
+  relation: z.enum(RELATIONS),
+  closeness: z.number().min(0.5).max(10),
+  /** Where you know them from ("NeurIPS 2025", "Northwind Labs"), or "". */
+  place: z.string().max(120),
+  email: z.string().max(120),
+  phone: z.string().max(40),
+  /** As written ("March 3", "1990-03-03"), or "". */
+  birthday: z.string().max(40),
+  traits: z.array(z.object({ text: z.string().max(TEXT_MAX), sentiment: z.enum(TRAIT_SENTIMENTS) })).max(6),
+})
+export type SmartAdd = z.infer<typeof SmartAdd>
+
+/** Capitalized words and runs ("Dana Kim", "Anthropic"): masked before any cloud fallback. */
+function properNouns(text: string): string[] {
+  const out = new Set<string>()
+  for (const m of text.matchAll(/\b\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)*/gu)) {
+    const w = m[0].trim()
+    if (w.length > 1 && !/^(I|I'm|I've|We|She|He|They|Met|My|The|A|An|At|In|On|Loves|Likes|Hates|Birthday)$/i.test(w)) out.add(w)
+  }
+  return [...out]
+}
+
+/**
+ * Smart add: a few words about someone ("Met Dana Kim at NeurIPS, PM at Anthropic, loves
+ * bouldering, birthday March 3") become a filled-in add form. Private (T1): runs on-device when
+ * it can; the cloud fallback sees names, places, emails, phones and dates as placeholders.
+ */
+export const smartAddTask: AiTask<{ text: string }, SmartAdd> = {
+  id: 'smart-add',
+  label: 'Smart add',
+  tier: 'T1',
+  output: SmartAdd,
+  system:
+    'You turn a short note about one person the user knows into form fields. Reply with JSON only. ' +
+    'Use "" for anything not stated. "role": what they do ("PM at Acme"). "relation": the closest of ' +
+    `${RELATIONS.join(', ')}. "closeness" 0.5-10 from the note (partner 9.5, family 8, close friend 8, friend 6, coworker 5, ` +
+    'met once 2). "place": where the user knows them from. "traits": up to 6 short one-liners about them (likes, dislikes, facts), ' +
+    'without their name.',
+  prompt: ({ text }) => `Note: ${text}`,
+  entities: ({ text }) => properNouns(text),
+}

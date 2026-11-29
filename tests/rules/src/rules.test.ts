@@ -256,6 +256,6 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
   it("keeps server-only collections closed", async () => {
     await assertFails(getDoc(doc(as("alice"), "adj/alice")));
     await assertFails(setDoc(doc(as("alice"), "adj/alice"), { out: {} }));
-    for (const path of ["idx/h1", "shadowIdx/h1", "_server/pepper", "qr/t1"]) await assertFails(getDoc(doc(as("alice"), path)));
+    for (const path of ["idx/h1", "shadowIdx/h1", "_server/pepper", "qr/t1", "crushes/alice"]) await assertFails(getDoc(doc(as("alice"), path)));
   });
 });

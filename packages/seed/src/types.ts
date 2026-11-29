@@ -63,6 +63,8 @@ export interface DemoTemplate {
   inRatings: Record<string, number>
   /** Synthetic users who "already have you on their map" (G4 backfill inbox). */
   pendingRequests: Array<{ uid: string; type: string }>
+  /** Linked people who have a secret crush on you (so a crush on them is mutual in the demo). */
+  crushOnYou: string[]
 }
 
 export interface DemoWorld {

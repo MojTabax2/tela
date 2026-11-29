@@ -28,3 +28,4 @@ export { profileOnWriteDemo, profileOnWriteReal } from "./triggers/profile.ts";
 export { profileV1 } from "./api/profile.ts";
 export { findV1 } from "./api/find.ts";
 export { qrConnectV1, qrV1 } from "./api/qr.ts";
+export { crushV1 } from "./api/crush.ts";

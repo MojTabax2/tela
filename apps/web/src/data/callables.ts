@@ -2,6 +2,8 @@ import { httpsCallable } from 'firebase/functions'
 import {
   CALLABLES,
   ConnectV1Response,
+  CrushV1Response,
+  type CrushV1Request,
   ExpandV1Response,
   FindV1Response,
   ProfileV1Response,
@@ -77,4 +79,9 @@ export async function callQr(request: QrV1Request = {}): Promise<QrV1Response> {
 export async function callQrConnect(request: QrConnectV1Request): Promise<QrConnectV1Response> {
   const fn = httpsCallable<QrConnectV1Request, unknown>(functions, CALLABLES.qrConnect, { timeout: 30_000 })
   return QrConnectV1Response.parse((await fn(request)).data)
+}
+
+export async function callCrush(request: CrushV1Request): Promise<CrushV1Response> {
+  const fn = httpsCallable<CrushV1Request, unknown>(functions, CALLABLES.crush)
+  return CrushV1Response.parse((await fn(request)).data)
 }
