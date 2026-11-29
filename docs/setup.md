@@ -71,7 +71,7 @@ Workspace orgs are "secure by default", which changed two Firebase defaults. Bot
    ```powershell
    node scripts/open-callables.mjs tela-be8bc
    ```
-   Event-triggered and scheduled functions (G1+) keep their IAM check on purpose. Callables are declared `invoker: "private"` (functions/src/config.ts) so Firebase never attempts the blocked public grant; new callables then deploy cleanly and the hook opens them.
+   Event-triggered and scheduled functions (G1+) keep their IAM check on purpose. Callables are declared `invoker: "private"` (functions/src/config.ts), which stops the public grant on **updates**. On **create**, firebase-tools still tries `allUsers` for every callable and ignores the option, so the first deploy of a new callable ends with "Failed to set invoker" (org policy). The function is created anyway: **run the deploy once more**. It goes through as an update, and the hook opens the new callables.
 
 ### App Check notes
 - Fraud Defense pricing: free up to 10,000 assessments per month per organization, then a flat $8 up to 100,000. App Check creates one assessment per token refresh (about twice an hour per active browser), so a hackathon audience stays far inside the free tier. ([billing](https://docs.cloud.google.com/recaptcha/docs/billing-information), [tiers](https://docs.cloud.google.com/recaptcha/docs/compare-tiers))
