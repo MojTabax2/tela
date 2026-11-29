@@ -4,6 +4,12 @@ import type { ModelSpec, Route } from './models.ts'
 import { NO_REDACTIONS, PLACEHOLDER_NOTE, pseudonymize, type RedactionCounts } from './pseudonymize.ts'
 import type { AiTask } from './task.ts'
 
+/** Google Search grounding: sources and the search-suggestion chip, which must be shown with grounded results. */
+export interface Grounding {
+  sources: Array<{ uri: string; title?: string }>
+  searchEntryPointHtml?: string
+}
+
 export interface AiResult<O> {
   data: O
   text: string
@@ -11,19 +17,27 @@ export interface AiResult<O> {
   source: InferenceSource | null
   redactions: RedactionCounts
   ms: number
+  grounding?: Grounding
 }
 
 export interface RouterDeps {
   deviceReady(): Promise<boolean>
-  generate(spec: ModelSpec, route: Route, prompt: string): Promise<{ text: string; source?: InferenceSource }>
+  generate(spec: ModelSpec, route: Route, prompt: string): Promise<{ text: string; source?: InferenceSource; grounding?: Grounding }>
   log(entry: NewActivity): void
   now(): number
 }
 
-/** Strips ```json fences some models add around JSON. */
-function parseJson(text: string): unknown {
+/** Parses JSON, tolerating ```json fences and prose around it (grounded answers can't use a schema). */
+export function parseJson(text: string): unknown {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-  return JSON.parse(trimmed)
+  try {
+    return JSON.parse(trimmed)
+  } catch {
+    const start = trimmed.search(/[[{]/)
+    const end = Math.max(trimmed.lastIndexOf('}'), trimmed.lastIndexOf(']'))
+    if (start >= 0 && end > start) return JSON.parse(trimmed.slice(start, end + 1))
+    throw new SyntaxError('No JSON in the model answer')
+  }
 }
 
 const DEFAULT_SOURCE: Record<Route, InferenceSource | null> = {
@@ -73,7 +87,7 @@ export function createRouter(deps: RouterDeps) {
     }
 
     try {
-      let answer: { text: string; source?: InferenceSource }
+      let answer: { text: string; source?: InferenceSource; grounding?: Grounding }
       if (task.tier === 'T0') {
         answer = await deps.generate(spec, route, prompt)
       } else if (await deps.deviceReady()) {
@@ -91,7 +105,7 @@ export function createRouter(deps: RouterDeps) {
       const source = answer.source ?? DEFAULT_SOURCE[route]
       const ms = Math.round(deps.now() - start)
       deps.log({ taskId: task.id, label: task.label, tier: task.tier, route, source, redactions, ms, ok: true })
-      return { data, text: answer.text, route, source, redactions, ms }
+      return { data, text: answer.text, route, source, redactions, ms, ...(answer.grounding ? { grounding: answer.grounding } : {}) }
     } catch (error) {
       const ms = Math.round(deps.now() - start)
       const message = error instanceof Error ? error.message : String(error)

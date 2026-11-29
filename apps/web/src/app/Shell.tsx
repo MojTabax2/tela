@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { LogOut } from 'lucide-react'
+import { useMyData, useNewsPullOnOpen } from '../data/myData.ts'
 import { signOut, useSession } from '../data/session.ts'
 import { TelaMark } from '../components/TelaMark.tsx'
 
@@ -14,6 +15,9 @@ const NAV = [
 /** HUD-style app frame. Pages fill the space below the bar. */
 export function Shell() {
   const warning = useSession((s) => s.warning)
+  const unread = useMyData((s) => s.news.filter((n) => !n.item.read).length)
+  const unreadInbox = useMyData((s) => s.notifications.filter((n) => !n.read).length)
+  useNewsPullOnOpen()
 
   return (
     <div className="flex h-dvh flex-col bg-night">
@@ -26,12 +30,17 @@ export function Shell() {
               to={item.to}
               end={'end' in item}
               className={({ isActive }) =>
-                `rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase ${
+                `relative rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase ${
                   isActive ? 'bg-gold/10 text-gold' : 'text-ink-3 hover:text-ink'
                 }`
               }
             >
               {item.label}
+              {(item.to === '/news' ? unread : item.to === '/inbox' ? unreadInbox : 0) > 0 && (
+                <span className="ml-1.5 rounded-full bg-coral px-1.5 py-px align-[1px] font-mono text-[9px] font-bold text-night">
+                  {item.to === '/news' ? unread : unreadInbox}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

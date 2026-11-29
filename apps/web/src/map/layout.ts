@@ -105,7 +105,7 @@ export function labelByDefault(n: Pick<GNode, 'kind' | 'tela' | 'value'>, small:
 const lastLayout = new Map<string, Map<string, GNode>>()
 
 /** Builds the render graph for a view, keeping positions of nodes that already exist. */
-export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false): Graph {
+export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false, unread?: ReadonlySet<string>): Graph {
   const previous = lastLayout.get(viewKey) ?? new Map<string, GNode>()
   const dense = stored.length > 28
   const kEst = small ? 0.5 : dense ? 0.62 : 0.7
@@ -160,7 +160,7 @@ export function buildGraph(stored: StoredNode[], viewKey = 'main', small = false
       ang,
       tr,
       lw: 0,
-      newsUnread: false,
+      newsUnread: unread?.has(s.id) ?? false,
       stored: s,
       ...(place ? { placeId: place.id } : {}),
     }

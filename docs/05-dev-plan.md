@@ -11,7 +11,7 @@ Each gate leaves the app **deployed, demoable and submittable**. When a gate is 
 | **D** | **Design research + proposal → your approval** | 1 | 3.5 | (no UI is built before this) |
 | **G1** | **My Map + on-device AI** | 4.5 | 8 | 🟡 *Emergency minimum*: a private relationship map with a real hybrid-AI privacy router |
 | **G2** | **Demo world + Reach Sergey Brin** | 4.5 | 12.5 | 🟢 ***Recommended minimum***: the full core idea, live on 1,000 fake users |
-| G3 | Living map: News Pull + reminders | 3.5 | 16 | 🟢 strongest hybrid story (grounded cloud + private on-device) |
+| G3 | Living map: News Pull + reminders | 3.5 | 16 | 🟢 strongest hybrid story (grounded cloud + private on-device) · ✅ deployed Nov 29 |
 | G4 | Network: matching, faint links, backfill, expand | 4 | 20 | 🔵 full P0 |
 | G5 | Extras: LinkedIn, crush, smart add, push | 3 | 23 | 🔵 P0 + P1 |
 | S | Submission block (fixed) | 3 | 26 | — |
@@ -93,12 +93,14 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G3 — Living map: News Pull + reminders (3.5h)
 
-- [ ] News Pull runner: select (toggle on, or value ≥ 8, not pulled for 20h, max 10) → **grounded cloud search (T0)** → **on-device relevance/action + `major` flag (T1)** → **on-device trait suggestion (T1)** → dedupe → `users/{uid}/news` → `newsUnread` on the node
-- [ ] Trigger it on app open (if > 20h since last) and from a **"Pull now"** button with progress; render grounding sources and search suggestions as required
-- [ ] **News on the node**: badge/pulse on the map node, News tab in the node card (why it matters, actions: congratulate → on-device draft), and the **suggested dated trait** with accept / edit / dismiss (accepting supersedes the older fact of the same kind). Only `major` items reach the notification center. Demo: real grounded news for Sergey Brin / Google / Stanford, plus seeded life events (Frances Kernighan opened her bakery → "Frances owns a bakery as of …"; a story-cast member moves city → "lives in … as of …", replacing the old city)
-- [ ] Scheduled `dailyReminders` (hourly, local 08:00): birthdays + Mother's/Father's Day (US default) + partner anniversary at **10/7/5/3 days** for value ≥ 7 → notifications (runs per world)
-- [ ] Reminder card → **on-device gift ideas from private traits** (Katherine Wirth, birthday in 7 days → blue hydrangeas)
-- [ ] Notification center
+**Status (Nov 29):** built, verified on the emulators, deployed. News Pull runs in the browser once a day on open (and from **Pull now** on the News page): Tela life events from linked people, then grounded web news (demo world: public entities only; real world: News Pull on or closeness ≥ 8; max 3 searches a run), then a private review per item. Each item lands on its star (coral pulse until you open the star's News tab); only very big news reaches the Feed and the Inbox. Accepting a suggested dated trait closes the older fact of the same kind ("Lives in Seattle, WA until 11/20/2026" → "Lives in Austin, TX as of 11/20/2026"). Demo: 7 seeded life events (Ada engaged, Mary VP, Radia moved to Austin = big news; Frances' bakery, Linus, Peter, Edsger on their stars) and Katherine's evergreen birthday 7 days out. Gift ideas and "Draft congrats" are private AI tasks; on the emulators they fall back to a polite retry message (no AI backend there), so they get checked on the live site.
+
+- [x] News Pull runner: life events → **grounded cloud search (T0)** → **private review (T1)**: importance, `major`, why it matters, action, dated trait suggestion → dedupe (deterministic ids) → `users/{uid}/news` → pulse on the node. Cap 3 web searches per run (free-tier friendly)
+- [x] On app open (if > 20h since last) and a **"Pull now"** button with progress. Grounding sources render as links; Google's **search suggestions** render as Google sends them, in a sandboxed frame
+- [x] **News on the node**: pulse + News tab (opens first when unread, marks read), BIG NEWS tag, "Draft congrats" (private), and the **suggested dated trait** with Add / Edit / Dismiss (MM/DD/YYYY). Accepting supersedes the older fact of the same kind. Only `major` items reach the notification center
+- [x] Scheduled **`dailyReminders`** (daily 08:00 America/Los_Angeles): birthdays at **10/7/5/3 days** for closeness ≥ 7 → notifications, idempotent ids, both worlds. Entering or resetting Demo mode writes today's reminders at once. *Mother's/Father's Day and partner anniversary: later (no data field yet; not in season for judging)*
+- [x] Reminder card → **gift ideas from private traits and notes** (Feed, News page, and on the person's star)
+- [x] Notification center: the **Inbox** lists big news and reminders (connection requests join in G4). Reset demo now also clears news, notifications and the last-pull time, so the story replays
 
 ## G4 — Network: matching, faint links, backfill, expand (4h)
 

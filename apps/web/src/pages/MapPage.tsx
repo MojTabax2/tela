@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Crosshair, Hexagon, Lock, UserPlus } from 'lucide-react'
 import { profileCompleteness, reachUnlock, warmUpCandidates, type ChecklistItem, type UnlockState } from '@tela/core'
 import { useAiInsights } from '../ai/insights.ts'
 import { useMyData } from '../data/myData.ts'
+import { markNewsRead, setSuggestion, type StoredNews } from '../data/repos/news.ts'
 import { deleteNode, type StoredNode } from '../data/repos/nodes.ts'
 import { useDb, useSession } from '../data/session.ts'
 import { ActivityPanel } from '../components/ActivityPanel.tsx'
@@ -11,6 +12,9 @@ import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 import { relationLabel } from '../features/map/labels.ts'
 import { NodeCard, YouCard } from '../features/map/NodeCard.tsx'
 import { NodeForm } from '../features/map/NodeForm.tsx'
+import { acceptSuggestion } from '../features/news/accept.ts'
+import { BigNewsList, Birthdays } from '../features/news/Events.tsx'
+import { bigNews } from '../features/news/select.ts'
 import { GraphView } from '../map/GraphView.tsx'
 import { buildGraph, mapAverages, sectorStats, type GNode } from '../map/layout.ts'
 import type { ColorMode } from '../map/painters.ts'
@@ -61,13 +65,34 @@ export function MapPage() {
   const nodes = useMyData((s) => s.nodes)
   const nodesReady = useMyData((s) => s.nodesReady)
   const profile = useMyData((s) => s.profile)
+  const news = useMyData((s) => s.news)
   const uid = useSession((s) => s.user?.uid)
   const db = useDb()
 
+  // Stars with unread news pulse until you open their News tab.
+  const unreadKey = news
+    .filter((n) => !n.item.read)
+    .map((n) => n.item.nodeId)
+    .sort()
+    .join('|')
   // Existing stars keep their positions when the data updates (see buildGraph).
-  const graph = useMemo(() => buildGraph(nodes, 'main'), [nodes])
+  const graph = useMemo(() => buildGraph(nodes, 'main', false, new Set(unreadKey ? unreadKey.split('|') : [])), [nodes, unreadKey])
+  const newsByNode = useMemo(() => {
+    const m = new Map<string, StoredNews[]>()
+    for (const n of news) m.set(n.item.nodeId, [...(m.get(n.item.nodeId) ?? []), n])
+    return m
+  }, [news])
+  const big = bigNews(news)
+  const readNews = useCallback((ids: string[]) => {
+    if (uid) void markNewsRead(db, uid, ids).catch((e) => console.error('[news] mark read', e))
+  }, [db, uid])
 
-  const [panel, setPanel] = useState<Panel>({ mode: 'feed' })
+  // /?node=<id> opens that star's card (links from News).
+  const [params] = useSearchParams()
+  const [panel, setPanel] = useState<Panel>(() => {
+    const id = params.get('node')
+    return id ? { mode: 'node', id } : { mode: 'feed' }
+  })
   // Both by default: your line to each star = closeness, the star itself = gravity.
   const [colorMode, setColorMode] = useState<ColorMode>('both')
   const [minValue, setMinValue] = useState(0)
@@ -224,9 +249,15 @@ export function MapPage() {
               />
               <section>
                 <h2 className="hud-label mb-2">Events</h2>
-                <p className="text-[12.5px] text-ink-3">
-                  Nothing new yet. News about your people waits on their stars; only very big news and birthday reminders show up here.
-                </p>
+                <div className="space-y-2">
+                  <BigNewsList items={big} onOpen={openNode} />
+                  <Birthdays nodes={nodes} onOpen={openNode} />
+                </div>
+                {big.length === 0 && (
+                  <p className="text-[12.5px] text-ink-3">
+                    Nothing big right now. News about your people waits on their stars; only very big news and birthdays show up here.
+                  </p>
+                )}
               </section>
               {insights && (
                 <>
@@ -242,6 +273,14 @@ export function MapPage() {
               key={selected.id}
               node={selected}
               all={nodes}
+              news={newsByNode.get(selected.id) ?? []}
+              onReadNews={readNews}
+              onAcceptNews={async (item, text) => {
+                if (uid && selected.stored) await acceptSuggestion(db, uid, selected.stored, item.id, item.item, text)
+              }}
+              onDismissNews={async (item) => {
+                if (uid) await setSuggestion(db, uid, item.id, 'dismissed')
+              }}
               isWorkplace={!!profile?.workNodeId && profile.workNodeId === selected.id}
               onOpen={openNode}
               onEdit={() => setPanel({ mode: 'edit', kind: selected.kind === 'place' ? 'place' : 'person', id: selected.id })}

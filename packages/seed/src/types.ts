@@ -30,8 +30,28 @@ export interface Entity {
   publicLinks: string[]
 }
 
-/** A node of the judge's own demo map. `id` is a stable template id ("t-linus"). */
-export type TemplateNode = MapNodeInput & { id: string }
+/**
+ * A node of the judge's own demo map. `id` is a stable template id ("t-linus").
+ * `dobInDays`: an evergreen birthday N days after the day you enter Demo mode
+ * (enterDemoV1 rewrites the month/day, keeping the birth year), so the reminder demo never goes stale.
+ */
+export type TemplateNode = MapNodeInput & { id: string; dobInDays?: number }
+
+/**
+ * A Tela life event: a milestone a synthetic user "posted", which reaches the people who
+ * have them on their map (News Pull's reliable source; doc 03 §6). Dates are relative
+ * (`daysAgo`) so the demo stays fresh. `trait` is the deterministic fallback suggestion
+ * when no AI is available; `major` marks very big news (pushed app-wide).
+ */
+export interface LifeEvent {
+  id: string
+  uid: string
+  daysAgo: number
+  headline: string
+  kind: 'business' | 'engaged' | 'moved' | 'new_job' | 'achievement' | 'talk'
+  major: boolean
+  trait?: { text: string; sentiment: 'likes' | 'dislikes' | 'fact'; object: string; category: string }
+}
 
 export interface DemoTemplate {
   nodes: TemplateNode[]
@@ -48,6 +68,7 @@ export interface DemoWorld {
   adj: Record<string, { out: Record<string, AdjOut> }>
   entities: Record<string, Entity>
   template: DemoTemplate
+  lifeEvents: LifeEvent[]
 }
 
 /** Placeholder for the judge inside graph checks (never written to Firestore). */

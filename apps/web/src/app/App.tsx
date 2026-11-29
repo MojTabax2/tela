@@ -7,6 +7,8 @@ import { Splash } from '../components/Splash.tsx'
 import { MapPage } from '../pages/MapPage.tsx'
 import { MePage } from '../pages/MePage.tsx'
 import { OnboardingPage } from '../pages/OnboardingPage.tsx'
+import { InboxPage } from '../pages/InboxPage.tsx'
+import { NewsPage } from '../pages/NewsPage.tsx'
 import { Placeholder } from '../pages/Placeholder.tsx'
 import { ReachPage } from '../pages/ReachPage.tsx'
 import { SignInPage } from '../pages/SignInPage.tsx'
@@ -24,8 +26,8 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <MapPage /> },
           { path: 'reach', element: <ReachPage /> },
-          { path: 'news', element: <Placeholder title="News" gate="G3" /> },
-          { path: 'inbox', element: <Placeholder title="Inbox" gate="G4" /> },
+          { path: 'news', element: <NewsPage /> },
+          { path: 'inbox', element: <InboxPage /> },
           { path: 'me', element: <MePage /> },
           // Lazy, so the AI SDK isn't in the first bundle.
           {

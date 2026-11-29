@@ -16,3 +16,6 @@ export { reachV1 } from "./api/reach.ts";
 
 // Projections (server-only data derived from user writes). One trigger per world database.
 export { adjOnNodeWriteDemo, adjOnNodeWriteReal } from "./triggers/adj.ts";
+
+// Scheduled jobs.
+export { dailyReminders } from "./scheduled/reminders.ts";

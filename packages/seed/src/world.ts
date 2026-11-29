@@ -24,6 +24,7 @@ import {
   TEMPLATE_IN_RATINGS,
   TEMPLATE_NODES,
 } from './story.ts'
+import { LIFE_EVENTS } from './lifeEvents.ts'
 import { YOU, YOUR_LAST_NAME, type AdjOut, type DemoWorld, type SynthUser } from './types.ts'
 
 export const DEFAULT_SEED = 20261130
@@ -371,6 +372,7 @@ export function buildWorld(seed: number = DEFAULT_SEED): DemoWorld {
       inRatings: { ...TEMPLATE_IN_RATINGS },
       pendingRequests: [...PENDING_REQUESTS],
     },
+    lifeEvents: LIFE_EVENTS.map((e) => ({ ...e })),
   }
 }
 

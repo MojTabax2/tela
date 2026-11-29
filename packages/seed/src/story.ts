@@ -167,7 +167,7 @@ export const SERGEY_RATERS = STORY_ENTITY_EDGES.map((e) => e.from)
 const email = (local: string, domain: string) => ({ kind: 'email' as const, value: `${local}@${domain}` })
 const phone = (n: number) => ({ kind: 'phone' as const, value: `+1415555${String(100 + n).padStart(4, '0')}` })
 
-type PersonIn = Omit<z.input<typeof PersonNode>, 'kind' | 'name'> & { id: string }
+type PersonIn = Omit<z.input<typeof PersonNode>, 'kind' | 'name'> & { id: string; dobInDays?: number }
 type PlaceIn = Omit<z.input<typeof PlaceNode>, 'kind'> & { id: string }
 const person = (p: PersonIn): TemplateNode =>
   ({
@@ -212,7 +212,7 @@ export const TEMPLATE_NODES: readonly TemplateNode[] = [
   person({ id: 't-frances', firstName: 'Frances', lastName: 'Kernighan', type: 'close_friend', value: 8, gravity: 3.5, role: 'Pastry chef, opening her own bakery',
     traits: [{ text: 'Loves frosting', sentiment: 'likes', object: 'frosting', category: 'food' }, { text: 'Allergic to walnuts', sentiment: 'dislikes', object: 'walnuts', category: 'health' }, { text: 'Always wanted her own shop', sentiment: 'fact', object: 'her own shop', category: 'work' }],
     contacts: [email('frances.k', 'gmail.example'), phone(6)], socials: [{ platform: 'Instagram', handle: 'sugarandsyntax' }], ...linked('demo-frances-kernighan') }),
-  person({ id: 't-katherine', firstName: 'Katherine', lastName: 'Wirth', type: 'close_friend', value: 7.5, gravity: 5, role: 'Data scientist at Brightline Health', dob: '1991-12-07',
+  person({ id: 't-katherine', firstName: 'Katherine', lastName: 'Wirth', type: 'close_friend', value: 7.5, gravity: 5, role: 'Data scientist at Brightline Health', dob: '1991-12-07', dobInDays: 7,
     traits: [{ text: 'Loves blue hydrangeas', sentiment: 'likes', object: 'blue hydrangeas', category: 'gifts' }, { text: 'Reads on trains', sentiment: 'likes', object: 'reading', category: 'hobbies' }],
     contacts: [email('kwirth', 'brightlinehealth.example'), phone(7)], ...linked('demo-katherine-wirth') }),
   person({ id: 't-edsger', firstName: 'Edsger', lastName: 'Liskov', type: 'friend', value: 6, gravity: 5, role: 'Security engineer at Ironbark Security',
@@ -225,7 +225,7 @@ export const TEMPLATE_NODES: readonly TemplateNode[] = [
   person({ id: 't-anita', firstName: 'Anita', lastName: 'Furber', type: 'acquaintance', value: 3, role: 'Landscape architect' }),
   // work
   person({ id: 't-radia', firstName: 'Radia', lastName: 'Knuth', type: 'coworker', value: 7, gravity: 7, placeId: 't-northwind', role: 'Head of Partnerships, ex-VC',
-    traits: [{ text: 'Still angel invests on the side', sentiment: 'fact', object: 'angel investing', category: 'work' }], contacts: [email('radia', 'northwindlabs.example'), phone(10)], ...linked('demo-radia-knuth') }),
+    traits: [{ text: 'Still angel invests on the side', sentiment: 'fact', object: 'angel investing', category: 'work' }, { text: 'Lives in Seattle, WA', sentiment: 'fact', object: 'Seattle', category: 'travel', asOf: '2022-03-01' }], contacts: [email('radia', 'northwindlabs.example'), phone(10)], ...linked('demo-radia-knuth') }),
   person({ id: 't-fernando', firstName: 'Fernando', lastName: 'Hamilton', type: 'coworker', value: 6, placeId: 't-northwind', role: 'Senior software engineer', contacts: [email('fernando', 'northwindlabs.example')], ...linked('demo-fernando-hamilton') }),
   person({ id: 't-sophie', firstName: 'Sophie', lastName: 'Kahn', type: 'coworker', value: 5.5, placeId: 't-northwind', role: 'Product designer', contacts: [email('sophie', 'northwindlabs.example')], ...linked('demo-sophie-kahn') }),
   person({ id: 't-daphne', firstName: 'Daphne', lastName: 'Tesler', type: 'coworker', value: 5, placeId: 't-northwind', role: 'Engineering manager' }),

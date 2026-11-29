@@ -1,5 +1,6 @@
 import { HttpsError, onCall } from "firebase-functions/https";
 import { logger } from "firebase-functions";
+import { FieldValue } from "firebase-admin/firestore";
 import {
   EnterDemoV1Request,
   isOnboarded,
@@ -7,8 +8,10 @@ import {
   ProfileDoc,
   profileNameParts,
   type EnterDemoV1Response,
+  type PersonNode,
 } from "@tela/core";
 import { CALLABLE_INVOKER, DEMO_WORLD, ENFORCE_APP_CHECK } from "../config.ts";
+import { writeBirthdayReminders, zoneToday } from "../lib/reminders.ts";
 import { dbFor, worldOf } from "../lib/world.ts";
 
 /** Profile fields carried from your real profile into the demo world (never your map). */
@@ -77,12 +80,18 @@ export const enterDemoV1 = onCall(
 
     // 2. Map: instantiate the template once (or again after a reset).
     if (parsed.data.reset) {
-      const existing = await nodesCol.listDocuments();
+      // The map, and the news and reminders about it, so the demo story replays from the start.
+      const existing = [
+        ...(await nodesCol.listDocuments()),
+        ...(await profileRef.collection("news").listDocuments()),
+        ...(await profileRef.collection("notifications").listDocuments()),
+      ];
       for (let i = 0; i < existing.length; i += 450) {
         const batch = demo.batch();
         for (const ref of existing.slice(i, i + 450)) batch.delete(ref);
         await batch.commit();
       }
+      await profileRef.update({ lastNewsPullAt: FieldValue.delete() });
     } else if (!(await nodesCol.limit(1).get()).empty) {
       return { profileCopied, nodesCreated: 0, needsOnboarding: false };
     }
@@ -95,11 +104,12 @@ export const enterDemoV1 = onCall(
 
     const { lastName } = profileNameParts(profile);
     let created = 0;
+    const people: Array<{ id: string; node: PersonNode }> = [];
     for (let i = 0; i < template.nodes.length; i += 450) {
       const batch = demo.batch();
       for (const raw of template.nodes.slice(i, i + 450)) {
-        const { id, ...rest } = raw as { id: string } & Record<string, unknown>;
-        const personalized = personalize(rest, lastName);
+        const { id, dobInDays, ...rest } = raw as { id: string; dobInDays?: number } & Record<string, unknown>;
+        const personalized = personalize(evergreenBirthday(rest, dobInDays), lastName);
         const node = parseMapNode(personalized);
         if (!node.success) {
           logger.warn(`template node ${id} is invalid; skipped`, node.error.issues);
@@ -107,13 +117,30 @@ export const enterDemoV1 = onCall(
         }
         // Template ids become doc ids, so placeId references keep working.
         batch.set(nodesCol.doc(id), { ...node.data, source: "seed", createdAt: new Date(), updatedAt: new Date() });
+        if (node.data.kind === "person") people.push({ id, node: node.data });
         created++;
       }
       await batch.commit();
     }
+    // Today's reminders now, rather than at tomorrow's 08:00 run (Katherine's birthday is in 7 days).
+    await writeBirthdayReminders(demo, uid, people, zoneToday());
     return { profileCopied, nodesCreated: created, needsOnboarding: false };
   },
 );
+
+/**
+ * Template birthdays marked `dobInDays` land N days after today (birth year kept), so the
+ * "birthday in 7 days" reminder is always live for whoever enters Demo mode.
+ */
+function evergreenBirthday(node: Record<string, unknown>, inDays: number | undefined): Record<string, unknown> {
+  if (typeof inDays !== "number") return node;
+  const year = typeof node.dob === "string" ? node.dob.slice(0, 4) : "1990";
+  // Counted from the reminders' calendar day, so "in 7 days" matches the reminder that's written now.
+  const d = new Date(zoneToday().getTime() + inDays * 86_400_000);
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return { ...node, dob: `${year}-${mm === "02" && dd === "29" ? "03" : mm}-${mm === "02" && dd === "29" ? "01" : dd}` };
+}
 
 /** Family members take your last name; without one they're first-name only. */
 function personalize(node: Record<string, unknown>, lastName: string | undefined): Record<string, unknown> {

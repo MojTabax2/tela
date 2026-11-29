@@ -92,6 +92,7 @@ if (wipe) {
     for (const ref of await db.collection(col).listDocuments()) if (ref.id.startsWith('demo-')) refs.push(ref)
   }
   refs.push(...(await db.collection('entities').listDocuments()))
+  refs.push(...(await db.collection('lifeEvents').listDocuments()))
   refs.push(db.doc('demoTemplate/you'))
   const deleted = await commitAll(refs.map((ref) => (b) => b.delete(ref)))
   console.log(`wiped ${deleted} documents`)
@@ -105,6 +106,8 @@ for (const [uid, profile] of Object.entries(world.users)) {
 }
 for (const [uid, row] of Object.entries(world.adj)) ops.push((b) => b.set(db.doc(`adj/${uid}`), { ...row, updatedAt: now }))
 for (const [id, entity] of Object.entries(world.entities)) ops.push((b) => b.set(db.doc(`entities/${id}`), entity))
+// Life events are public Tela posts in the demo world (rules: readable in-world when public).
+for (const e of world.lifeEvents ?? []) ops.push((b) => b.set(db.doc(`lifeEvents/${e.id}`), { ...e, public: true }))
 ops.push((b) => b.set(db.doc('demoTemplate/you'), { ...world.template, seed: world.seed, version: world.version, seededAt: now }))
 
 const written = await commitAll(ops)

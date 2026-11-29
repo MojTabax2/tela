@@ -220,6 +220,17 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
     await assertFails(setDoc(doc(as("alice"), "entities/sergey-brin"), { name: "x" }));
   });
 
+  it("lets anyone in the world read public life events, but nobody write them", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "lifeEvents/pub"), { uid: "bob", headline: "Opened a bakery", public: true });
+      await setDoc(doc(ctx.firestore(), "lifeEvents/priv"), { uid: "bob", headline: "Private", public: false });
+    });
+    await assertSucceeds(getDoc(doc(as("alice"), "lifeEvents/pub")));
+    await assertFails(getDoc(doc(as("alice"), "lifeEvents/priv")));
+    await assertFails(setDoc(doc(as("alice"), "lifeEvents/new"), { uid: "alice", headline: "x", public: true }));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "lifeEvents/pub")));
+  });
+
   it("keeps server-only collections closed", async () => {
     await assertFails(getDoc(doc(as("alice"), "adj/alice")));
     await assertFails(setDoc(doc(as("alice"), "adj/alice"), { out: {} }));

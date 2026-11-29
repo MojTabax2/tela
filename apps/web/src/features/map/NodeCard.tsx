@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { StoredNews } from '../../data/repos/news.ts'
+import { Birthdays } from '../news/Events.tsx'
+import { NewsCard } from '../news/NewsCard.tsx'
 import { Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatPhone, nodeCompleteness, profileCompleteness, type Completeness, type ProfileDoc } from '@tela/core'
@@ -8,9 +11,17 @@ import { SECTOR_STYLE } from '../../map/theme.ts'
 import { relationLabel } from './labels.ts'
 import { Medal, SentimentTag, ValueBar, ValueReadout } from './parts.tsx'
 
+/** YYYY-MM-DD → MM/DD/YYYY, as in "lives in Florida as of 11/28/2026". */
+const usDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : iso)
+
 interface Props {
   node: GNode
   all: StoredNode[]
+  /** News on this node, newest first. */
+  news?: StoredNews[]
+  onAcceptNews?: (n: StoredNews, text?: string) => Promise<void>
+  onDismissNews?: (n: StoredNews) => Promise<void>
+  onReadNews?: (ids: string[]) => void
   /** This place mirrors your workplace from your profile. */
   isWorkplace?: boolean
   onEdit: () => void
@@ -19,8 +30,14 @@ interface Props {
 }
 
 /** The node card in the HUD panel. Everything here is private to you. */
-export function NodeCard({ node, all, isWorkplace = false, onEdit, onDelete, onOpen }: Props) {
-  const [tab, setTab] = useState<'overview' | 'traits'>('overview')
+export function NodeCard({ node, all, news = [], onAcceptNews, onDismissNews, onReadNews, isWorkplace = false, onEdit, onDelete, onOpen }: Props) {
+  const unreadIds = news.filter((n) => !n.item.read).map((n) => n.id)
+  const [tab, setTab] = useState<'overview' | 'traits' | 'news'>(unreadIds.length ? 'news' : 'overview')
+  // Opening the News tab marks this node's news as read (the star's pulse stops).
+  const unreadKey = unreadIds.join('|')
+  useEffect(() => {
+    if (tab === 'news' && unreadKey) onReadNews?.(unreadKey.split('|'))
+  }, [tab, unreadKey, onReadNews])
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const s = node.stored
@@ -72,19 +89,42 @@ export function NodeCard({ node, all, isWorkplace = false, onEdit, onDelete, onO
 
 
       <div className="mt-4 mb-2 flex gap-1 border-b border-line">
-        {(['overview', 'traits'] as const).map((t) => (
+        {(['overview', 'traits', 'news'] as const).map((t) => (
           <button
             key={t}
             className={`px-2.5 py-1.5 text-[12px] font-semibold ${tab === t ? 'text-ink shadow-[inset_0_-2px_0_var(--color-gold)]' : 'text-ink-3 hover:text-ink-2'}`}
             onClick={() => setTab(t)}
           >
-            {t === 'overview' ? 'Overview' : `Traits (${n.traits.length})`}
+            {t === 'overview' ? 'Overview' : t === 'traits' ? `Traits (${n.traits.length})` : 'News'}
+            {t === 'news' && unreadIds.length > 0 && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-coral align-middle" />}
           </button>
         ))}
       </div>
 
-      {tab === 'overview' ? (
+      {tab === 'news' ? (
+        <div>
+          {news.length === 0 ? (
+            <p className="text-[12.5px] text-ink-3">
+              No news yet. {n.newsPull || n.value >= 8 ? 'Tela is watching for it.' : 'Turn on News Pull (Edit) and Tela will watch for it.'}
+            </p>
+          ) : (
+            news.map((item) => (
+              <NewsCard
+                key={item.id}
+                news={item}
+                onAccept={(text) => onAcceptNews?.(item, text) ?? Promise.resolve()}
+                onDismiss={() => onDismissNews?.(item) ?? Promise.resolve()}
+              />
+            ))
+          )}
+        </div>
+      ) : tab === 'overview' ? (
         <div className="text-[13px]">
+          {node.stored && (
+            <div className="mb-3">
+              <Birthdays nodes={[node.stored]} />
+            </div>
+          )}
           {isWorkplace && (
             <p className="mb-2 rounded-lg border border-line px-2.5 py-1.5 text-[12px] text-ink-2">
               Your workplace, from your profile. Attach coworkers to it with “Through”.
@@ -145,7 +185,8 @@ export function NodeCard({ node, all, isWorkplace = false, onEdit, onDelete, onO
               <SentimentTag sentiment={t.sentiment} />
               <span>
                 {t.text}
-                {t.asOf && <span className="ml-1.5 font-mono text-[10.5px] text-gold">as of {t.asOf}</span>}
+                {t.asOf && !t.until && <span className="ml-1.5 font-mono text-[10.5px] text-gold">as of {usDate(t.asOf)}</span>}
+                {t.until && <span className="ml-1.5 font-mono text-[10.5px]">until {usDate(t.until)}</span>}
               </span>
             </div>
           ))}

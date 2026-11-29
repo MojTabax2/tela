@@ -103,6 +103,8 @@ export const ProfileDoc = ProfileDetails.partial().extend({
   findable: z.record(z.string(), z.boolean()).optional(),
   /** The place node on your map that mirrors your current workplace (kept in sync from Me). */
   workNodeId: z.string().optional(),
+  /** When News Pull last ran for you (ISO timestamp); it runs on open if older than 20 hours. */
+  lastNewsPullAt: z.string().optional(),
 });
 export type ProfileDoc = z.infer<typeof ProfileDoc>;
 

@@ -441,7 +441,8 @@ function MeEditor({ profile }: { profile: ProfileDoc | null }) {
                     setResetting(true)
                     try {
                       await callEnterDemo({ reset: true })
-                      setSaved('Demo map rebuilt.')
+                      // Fresh start: the map reloads and the day's news is pulled again.
+                      window.location.assign('/')
                     } catch (err) {
                       setError(err instanceof Error ? err.message : String(err))
                     } finally {
