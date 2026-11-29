@@ -1,0 +1,135 @@
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import ForceGraph2D, { type ForceGraphMethods } from 'react-force-graph-2d'
+import type { Sector } from '@tela/core'
+import { boxCollide, ringForce, skyZoom, type GLink, type GNode, type Graph } from './layout.ts'
+import { makePainters, paintStars, type ColorMode, type PaintState } from './painters.ts'
+
+export interface GraphViewProps {
+  graph: Graph
+  colorMode: ColorMode
+  minValue: number
+  selectedId: string | null
+  sectorCounts: Record<Sector, { n: number; avg: number }>
+  onSelect: (id: string | null) => void
+  /** Change it to re-frame the sky (the "Fit" button). */
+  fitKey?: number
+  small?: boolean
+  tooltip?: (node: GNode) => ReactNode
+}
+
+/**
+ * The map renderer (react-force-graph-2d behind our own interface). Everything
+ * Tela-specific lives in layout.ts (rings, sectors, forces) and painters.ts (the look).
+ */
+export function GraphView({ graph, colorMode, minValue, selectedId, sectorCounts, onSelect, fitKey = 0, small = false, tooltip }: GraphViewProps) {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const starsRef = useRef<HTMLCanvasElement>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
+  const fgRef = useRef<ForceGraphMethods<GNode, GLink> | undefined>(undefined)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  const [hover, setHover] = useState<GNode | null>(null)
+
+  // Mutable paint state, read by the painters every frame (no React re-render needed).
+  // Only effects and canvas/event callbacks touch these refs.
+  const paintRef = useRef<PaintState>({
+    colorMode,
+    hoverId: null,
+    selectedId,
+    small,
+    dense: false,
+    minValue,
+    sectorCounts,
+  })
+  useLayoutEffect(() => {
+    Object.assign(paintRef.current, { colorMode, selectedId, small, minValue, sectorCounts, dense: graph.nodes.length > 29 })
+  })
+  const paintersRef = useRef<ReturnType<typeof makePainters> | null>(null)
+  const P = () => (paintersRef.current ??= makePainters(paintRef.current))
+
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      setSize({ w: el.clientWidth, h: el.clientHeight })
+      if (starsRef.current) paintStars(starsRef.current)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const ready = size.w > 0 && size.h > 0
+
+  // Our forces replace the defaults: rings for value, sectors for domain, boxes for labels.
+  useEffect(() => {
+    const fg = fgRef.current
+    if (!ready || !fg) return
+    fg.d3Force('charge', null)
+    fg.d3Force('center', null)
+    const link = fg.d3Force('link') as { strength?: (s: number) => unknown } | undefined
+    link?.strength?.(0)
+    fg.d3Force('ring', ringForce() as never)
+    fg.d3Force('collide', boxCollide(small ? 4 : 6) as never)
+    fg.d3ReheatSimulation()
+  }, [ready, small])
+
+  // Frame the sky on first show, on resize and on request.
+  useEffect(() => {
+    const fg = fgRef.current
+    if (!ready || !fg) return
+    const k = skyZoom(size.w, size.h, small)
+    fg.centerAt(0, small ? (size.h * 0.2) / k : 0, fitKey ? 600 : 0)
+    fg.zoom(k, fitKey ? 600 : 0)
+  }, [ready, size.w, size.h, small, fitKey])
+
+  const onMove = (e: MouseEvent) => {
+    const tip = tipRef.current
+    const wrap = wrapRef.current
+    if (!tip || !wrap) return
+    const r = wrap.getBoundingClientRect()
+    tip.style.left = `${Math.min(e.clientX - r.left + 16, r.width - 270)}px`
+    tip.style.top = `${Math.min(e.clientY - r.top + 14, r.height - 110)}px`
+  }
+
+  return (
+    <div ref={wrapRef} className="absolute inset-0" onMouseMove={onMove}>
+      <canvas ref={starsRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+      {ready && (
+        <ForceGraph2D<GNode, GLink>
+          ref={fgRef}
+          width={size.w}
+          height={size.h}
+          graphData={graph}
+          backgroundColor="rgba(0,0,0,0)"
+          nodeId="id"
+          nodeCanvasObjectMode={() => 'replace'}
+          nodeCanvasObject={(n, ctx, k) => P().paintNode(n, ctx, k)}
+          nodePointerAreaPaint={(n, color, ctx) => P().pointer(n, color, ctx)}
+          linkCanvasObjectMode={() => 'replace'}
+          linkCanvasObject={(l, ctx, k) => P().paintLink(l as GLink, ctx, k)}
+          onRenderFramePre={(ctx, k) => P().paintBackdrop(ctx, k)}
+          autoPauseRedraw={false}
+          warmupTicks={0}
+          cooldownTicks={160}
+          d3AlphaDecay={0.03}
+          d3VelocityDecay={0.38}
+          minZoom={0.25}
+          maxZoom={6}
+          enableNodeDrag={false}
+          onNodeHover={(n) => {
+            paintRef.current.hoverId = n?.id ?? null
+            setHover(n ?? null)
+            if (wrapRef.current) wrapRef.current.style.cursor = n ? 'pointer' : 'default'
+          }}
+          onNodeClick={(n) => onSelect(n.id)}
+          onBackgroundClick={() => onSelect(null)}
+        />
+      )}
+      <div
+        ref={tipRef}
+        className={`panel pointer-events-none absolute z-10 max-w-[260px] min-w-[180px] rounded-xl px-3 py-2.5 shadow-2xl ${hover && tooltip ? '' : 'hidden'}`}
+      >
+        {hover && tooltip?.(hover)}
+      </div>
+    </div>
+  )
+}

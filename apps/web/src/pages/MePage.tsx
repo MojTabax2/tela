@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { saveDisplayName, watchProfile, type ProfileDoc } from '../data/repos/profile.ts'
-import { switchWorld, useDb, useSession } from '../data/session.ts'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useMyData } from '../data/myData.ts'
+import { switchWorld, useSession } from '../data/session.ts'
 import { DEMO_WORLD_ENABLED } from '../firebase/config.ts'
+import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
 
 /**
  * The single disclosure line for Demo mode (docs/07-demo-world.md). It lives here,
@@ -14,35 +16,10 @@ export function MePage() {
   const user = useSession((s) => s.user)
   const world = useSession((s) => s.world)
   const switching = useSession((s) => s.switching)
-  const db = useDb()
-
-  const [profile, setProfile] = useState<ProfileDoc | null>(null)
-  const [name, setName] = useState('')
-  const [saving, setSaving] = useState(false)
+  const profile = useMyData((s) => s.profile)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!user) return
-    return watchProfile(db, user.uid, (p) => {
-      setProfile(p)
-      setName((current) => current || p?.displayName || user.displayName || '')
-    })
-  }, [db, user])
-
   if (!user) return null
-
-  const onSave = async (e: FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      await saveDisplayName(db, user.uid, name)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const onToggleDemo = async () => {
     setError(null)
@@ -54,48 +31,47 @@ export function MePage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <section className="rounded-lg border border-zinc-800 p-4">
-        <h1 className="mb-3 text-xl font-semibold">Profile</h1>
-        <form className="flex gap-2" onSubmit={onSave}>
-          <input
-            className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            aria-label="Your name"
-          />
-          <button
-            className="rounded bg-zinc-100 px-3 py-1.5 font-medium text-zinc-900 disabled:opacity-50"
-            disabled={saving || !name.trim()}
-          >
-            Save
-          </button>
-        </form>
-        <p className="mt-2 text-xs text-zinc-500">
-          Saved name: {profile?.displayName ?? '—'}
-          {user.isAnonymous && ' · guest account'}
-        </p>
+    <div className="mx-auto max-w-2xl space-y-4 px-5 py-8">
+      <section className="card p-5">
+        <p className="hud-label">Profile</p>
+        <h1 className="mt-1 text-2xl font-bold">{profile?.name}</h1>
+        <dl className="mt-3 grid grid-cols-[120px_1fr] gap-y-1.5 text-[13px]">
+          <dt className="text-ink-3">Email</dt>
+          <dd>
+            {profile?.email} {profile?.emailVerified ? <span className="text-device">✓ verified</span> : <span className="text-ink-3">(not verified)</span>}
+          </dd>
+          <dt className="text-ink-3">Date of birth</dt>
+          <dd>{profile?.dob} <span className="text-ink-3">· private</span></dd>
+          <dt className="text-ink-3">Interesting fact</dt>
+          <dd>{profile?.fact?.text}</dd>
+          <dt className="text-ink-3">Account</dt>
+          <dd>{user.isAnonymous ? 'Guest' : 'Google'}</dd>
+        </dl>
       </section>
 
+      <DeviceModelCard />
+
       {DEMO_WORLD_ENABLED && (
-        <section className="rounded-lg border border-zinc-800 p-4">
-          <h2 className="mb-1 font-semibold">Settings</h2>
-          <label className="flex items-center justify-between gap-4 py-2">
-            <span>Demo mode</span>
+        <section className="card p-5">
+          <p className="hud-label">Settings</p>
+          <label className="mt-2 flex items-center justify-between gap-4 py-1">
+            <span className="font-semibold">Demo mode</span>
             <input
               type="checkbox"
-              className="h-5 w-5"
+              className="h-4 w-4 accent-[var(--color-gold)]"
               checked={world === 'demo'}
               disabled={switching}
               onChange={() => void onToggleDemo()}
             />
           </label>
-          <p className="text-xs text-zinc-500">{DEMO_DISCLOSURE}</p>
+          <p className="text-[12px] text-ink-3">{DEMO_DISCLOSURE}</p>
         </section>
       )}
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      <p className="text-[12px] text-ink-3">
+        Developers: <Link className="text-gold hover:underline" to="/dev/ai">AI lab</Link>
+      </p>
+      {error && <p className="text-sm text-coral">{error}</p>}
     </div>
   )
 }

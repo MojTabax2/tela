@@ -11,3 +11,6 @@ setGlobalOptions({
 
 // Callables are versioned (V1). Breaking changes ship as V2 next to V1.
 export { setWorldV1 } from "./api/setWorld.ts";
+
+// Projections (server-only data derived from user writes). One trigger per world database.
+export { adjOnNodeWriteDemo, adjOnNodeWriteReal } from "./triggers/adj.ts";

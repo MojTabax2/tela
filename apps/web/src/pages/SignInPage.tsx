@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { continueAsGuest, signInWithGoogle } from '../data/session.ts'
+import { StarField } from '../components/StarField.tsx'
+import { TelaMark } from '../components/TelaMark.tsx'
 
 export function SignInPage() {
   const [busy, setBusy] = useState(false)
@@ -17,24 +19,23 @@ export function SignInPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">Tela</h1>
-      <p className="text-zinc-400">Your relationships, mapped. And the warmest route to anyone.</p>
-      <button
-        disabled={busy}
-        onClick={run(signInWithGoogle)}
-        className="rounded bg-zinc-100 px-4 py-2 font-medium text-zinc-900 hover:bg-white disabled:opacity-50"
-      >
-        Continue with Google
-      </button>
-      <button
-        disabled={busy}
-        onClick={run(continueAsGuest)}
-        className="rounded border border-zinc-700 px-4 py-2 hover:bg-zinc-900 disabled:opacity-50"
-      >
-        Continue as guest
-      </button>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+    <main className="sky-bg relative grid min-h-dvh place-items-center overflow-hidden p-6">
+      <StarField />
+      <div className="card relative w-full max-w-sm bg-panel/90 p-7 shadow-2xl">
+        <TelaMark size={26} withWord />
+        <h1 className="mt-5 text-[26px] leading-tight font-bold tracking-tight">Your people, mapped like a night sky.</h1>
+        <p className="mt-2 text-ink-2">And the warmest chain of introductions to anyone.</p>
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button disabled={busy} onClick={run(signInWithGoogle)} className="btn btn-primary py-2.5 text-[14px]">
+            Continue with Google
+          </button>
+          <button disabled={busy} onClick={run(continueAsGuest)} className="btn btn-ghost py-2.5 text-[14px]">
+            Continue as guest
+          </button>
+        </div>
+        {error && <p className="mt-3 text-sm text-coral">{error}</p>}
+        <p className="mt-5 text-[12px] text-ink-3">Your notes about people stay private to you. Values are never shown to anyone.</p>
+      </div>
     </main>
   )
 }

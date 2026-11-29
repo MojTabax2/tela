@@ -2,26 +2,37 @@ import { useEffect } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { startSession, useSession } from '../data/session.ts'
+import { Splash } from '../components/Splash.tsx'
+import { MapPage } from '../pages/MapPage.tsx'
 import { MePage } from '../pages/MePage.tsx'
+import { OnboardingPage } from '../pages/OnboardingPage.tsx'
 import { Placeholder } from '../pages/Placeholder.tsx'
 import { SignInPage } from '../pages/SignInPage.tsx'
+import { ProfileGate } from './ProfileGate.tsx'
 import { Shell } from './Shell.tsx'
 
 const router = createBrowserRouter([
   {
-    element: <Shell />,
+    // Every signed-in route sits behind the profile gate.
+    element: <ProfileGate />,
     children: [
-      { index: true, element: <Placeholder title="Map" gate="G1" /> },
-      { path: 'reach', element: <Placeholder title="Reach" gate="G2" /> },
-      { path: 'news', element: <Placeholder title="News" gate="G3" /> },
-      { path: 'inbox', element: <Placeholder title="Inbox" gate="G4" /> },
-      { path: 'me', element: <MePage /> },
-      // Lazy, so the AI SDK isn't in the first bundle.
+      { path: 'onboarding', element: <OnboardingPage /> },
       {
-        path: 'dev/ai',
-        lazy: async () => ({ Component: (await import('../pages/AiLabPage.tsx')).AiLabPage }),
+        element: <Shell />,
+        children: [
+          { index: true, element: <MapPage /> },
+          { path: 'reach', element: <Placeholder title="Reach" gate="G2" /> },
+          { path: 'news', element: <Placeholder title="News" gate="G3" /> },
+          { path: 'inbox', element: <Placeholder title="Inbox" gate="G4" /> },
+          { path: 'me', element: <MePage /> },
+          // Lazy, so the AI SDK isn't in the first bundle.
+          {
+            path: 'dev/ai',
+            lazy: async () => ({ Component: (await import('../pages/AiLabPage.tsx')).AiLabPage }),
+          },
+          { path: '*', element: <Placeholder title="Not found" gate="never" /> },
+        ],
       },
-      { path: '*', element: <Placeholder title="Not found" gate="never" /> },
     ],
   },
 ])
@@ -33,9 +44,7 @@ export function App() {
     startSession()
   }, [])
 
-  if (status === 'loading') {
-    return <p className="p-6 text-zinc-500">Loading…</p>
-  }
+  if (status === 'loading') return <Splash />
   if (status === 'signedOut') return <SignInPage />
   return <RouterProvider router={router} />
 }

@@ -27,6 +27,8 @@ export function firestoreFor(world: World): Firestore {
   const db = initializeFirestore(
     app,
     {
+      // Optional fields left undefined are simply not written.
+      ignoreUndefinedProperties: true,
       localCache:
         world === 'real'
           ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })

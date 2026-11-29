@@ -1,0 +1,189 @@
+import { useState, type ReactNode } from 'react'
+import { Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react'
+import type { ProfileDoc } from '@tela/core'
+import type { StoredNode } from '../../data/repos/nodes.ts'
+import type { GNode } from '../../map/layout.ts'
+import { SECTOR_STYLE } from '../../map/theme.ts'
+import { AiChip } from '../../components/InferenceBadge.tsx'
+import { relationLabel } from './labels.ts'
+import { Medal, SentimentTag, ValueBar, ValueReadout } from './parts.tsx'
+
+interface Props {
+  node: GNode
+  all: StoredNode[]
+  onEdit: () => void
+  onDelete: () => Promise<void>
+  onOpen: (id: string) => void
+}
+
+/** The node card in the HUD panel. Everything here is private to you. */
+export function NodeCard({ node, all, onEdit, onDelete, onOpen }: Props) {
+  const [tab, setTab] = useState<'overview' | 'traits'>('overview')
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const s = node.stored
+  if (!s) return null
+  const n = s.node
+  const place = n.kind === 'person' && n.placeId ? all.find((x) => x.id === n.placeId) : undefined
+  const attached = n.kind === 'place' ? all.filter((x) => x.node.kind === 'person' && x.node.placeId === s.id) : []
+
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <Medal node={node} />
+        <div className="min-w-0">
+          <div className="truncate text-[17px] leading-tight font-bold">
+            {n.name} {node.tela && <span className="member ml-1 align-[2px]">ON TELA</span>}
+          </div>
+          <div className="mt-1 font-mono text-[10.5px] tracking-[0.1em] text-ink-3 uppercase">
+            {relationLabel(s)} · <span style={{ color: node.sector ? SECTOR_STYLE[node.sector].color : undefined }}>{node.sector}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex justify-between">
+        <span className="hud-label">Your value</span>
+        <span className="text-[11px] text-ink-3">only you see this</span>
+      </div>
+      <ValueReadout value={n.value} />
+      <ValueBar value={n.value} />
+      {n.valueReason && (
+        <p className="mt-1 flex items-start gap-2 text-[12px] text-ink-2">
+          <AiChip where="device" label="Why" /> {n.valueReason}
+        </p>
+      )}
+
+      <div className="mt-4 mb-2 flex gap-1 border-b border-line">
+        {(['overview', 'traits'] as const).map((t) => (
+          <button
+            key={t}
+            className={`px-2.5 py-1.5 text-[12px] font-semibold ${tab === t ? 'text-ink shadow-[inset_0_-2px_0_var(--color-gold)]' : 'text-ink-3 hover:text-ink-2'}`}
+            onClick={() => setTab(t)}
+          >
+            {t === 'overview' ? 'Overview' : `Traits (${n.traits.length})`}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' ? (
+        <div className="text-[13px]">
+          {n.description && <p className="mb-2 whitespace-pre-wrap text-ink-2">{n.description}</p>}
+          {place && (
+            <Row k="Via">
+              <button className="text-gold hover:underline" onClick={() => onOpen(place.id)}>
+                {place.node.name}
+              </button>
+            </Row>
+          )}
+          {n.kind === 'person' &&
+            n.contacts.map((c) => (
+              <Row key={c.value} k={c.kind === 'email' ? 'Email' : 'Phone'}>
+                <span className="inline-flex items-center gap-1.5">
+                  {c.kind === 'email' ? <Mail size={12} /> : <Phone size={12} />} {c.value}
+                </span>
+              </Row>
+            ))}
+          {n.kind === 'person' && n.dob && <Row k="Birthday">{n.dob}</Row>}
+          {n.socials.map((so) => (
+            <Row key={`${so.platform}:${so.handle}`} k={so.platform}>
+              {so.handle}
+            </Row>
+          ))}
+          {n.kind === 'place' && n.website && (
+            <Row k="Website">
+              <span className="inline-flex items-center gap-1.5">
+                <Globe size={12} /> {n.website}
+              </span>
+            </Row>
+          )}
+          <Row k="News">{n.newsPull || n.value >= 8 ? 'Watching for news' : 'Off'}</Row>
+          {n.kind === 'place' && (
+            <Row k="People">
+              {attached.length ? (
+                <span className="flex flex-wrap gap-x-2">
+                  {attached.map((a) => (
+                    <button key={a.id} className="text-gold hover:underline" onClick={() => onOpen(a.id)}>
+                      {a.node.name}
+                    </button>
+                  ))}
+                </span>
+              ) : (
+                <span className="text-ink-3">No one attached yet</span>
+              )}
+            </Row>
+          )}
+        </div>
+      ) : (
+        <div>
+          {n.traits.length === 0 && <p className="text-[12.5px] text-ink-3">No traits yet. Edit to add one; it’s structured on-device.</p>}
+          {n.traits.map((t, i) => (
+            <div key={i} className={`flex gap-2 border-b border-dashed border-line py-1.5 text-[13px] ${t.until ? 'text-ink-3' : ''}`}>
+              <SentimentTag sentiment={t.sentiment} />
+              <span>
+                {t.text}
+                {t.asOf && <span className="ml-1.5 font-mono text-[10.5px] text-gold">as of {t.asOf}</span>}
+              </span>
+            </div>
+          ))}
+          <p className="mt-2 text-[12px] text-ink-3">Traits are private to you and never leave your account unredacted.</p>
+        </div>
+      )}
+
+      <div className="mt-5 flex gap-2">
+        <button className="btn btn-sm" onClick={onEdit}>
+          <Pencil size={12} /> Edit
+        </button>
+        {!confirming ? (
+          <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(true)}>
+            <Trash2 size={12} /> Remove
+          </button>
+        ) : (
+          <button
+            className="btn btn-danger btn-sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await onDelete()
+              } finally {
+                setBusy(false)
+                setConfirming(false)
+              }
+            }}
+          >
+            Remove {n.name} from your map{attached.length ? ` (${attached.length} people stay, unattached)` : ''}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Row({ k, children }: { k: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-2 border-b border-dashed border-line py-1.5">
+      <span className="w-[62px] flex-none pt-0.5 font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink-3 uppercase">{k}</span>
+      <span className="min-w-0 break-words">{children}</span>
+    </div>
+  )
+}
+
+export function YouCard({ profile }: { profile: ProfileDoc | null }) {
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <Medal node={{ id: 'you', kind: 'you', name: 'You', label: 'You', value: 10, tela: true, faint: false }} />
+        <div>
+          <div className="text-[17px] font-bold">{profile?.name ?? 'You'}</div>
+          <div className="mt-1 font-mono text-[10.5px] tracking-[0.1em] text-ink-3 uppercase">Center of your map</div>
+        </div>
+      </div>
+      <p className="hud-label mt-5 mb-1">Your interesting fact</p>
+      <div className="flex gap-2 border-b border-dashed border-line py-1.5 text-[13px]">
+        <SentimentTag sentiment={profile?.fact?.sentiment ?? 'fact'} />
+        {profile?.fact?.text}
+      </div>
+      <p className="mt-2 text-[12px] text-ink-3">Shown to your confirmed connections. Your date of birth and email stay private.</p>
+    </div>
+  )
+}

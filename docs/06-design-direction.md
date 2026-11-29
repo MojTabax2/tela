@@ -30,7 +30,7 @@
 | **LinkedIn** | One anchor badge with a count, which opens LinkedIn |
 | **People who've gone quiet** (no news or edits in a long time) | Dim grey, like the Obsidian orphans |
 
-## Proposal (Nov 28): "Constellation", awaiting approval
+## Proposal (Nov 28): "Constellation", **approved Nov 28**, built in G1 (`apps/web/src/map/`)
 
 **Page:** `docs/design/proposal/index.html` (self-contained; run the `design` preview, or `python -m http.server 5180 --directory docs/design/proposal`). It includes a live prototype on the real renderer with demo-shaped data.
 

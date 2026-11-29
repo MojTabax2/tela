@@ -1,27 +1,33 @@
+import { Cloud, Cpu } from 'lucide-react'
 import type { InferenceSource } from '@tela/core'
 import type { Route } from '../ai/models.ts'
 
-/** Shows where an AI answer was produced. Visual design comes in the Design step. */
+/** Where an AI answer was produced: ⚡ on this device, or ☁ in the cloud (redacted / grounded). */
 export function InferenceBadge({ source, route }: { source: InferenceSource | null; route: Route }) {
   const onDevice = source === 'on_device'
   const label = onDevice
     ? 'On-device'
     : route === 'cloud'
-      ? 'Cloud (redacted)'
+      ? 'Cloud · redacted'
       : route === 'grounded'
-        ? 'Cloud + Search'
+        ? 'Cloud · search'
         : source === 'in_cloud'
           ? 'Cloud'
           : 'Unknown'
+  return <AiChip where={onDevice ? 'device' : 'cloud'} label={label} />
+}
+
+export function AiChip({ where, label }: { where: 'device' | 'cloud'; label?: string }) {
+  const device = where === 'device'
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-        onDevice ? 'bg-emerald-900/60 text-emerald-200' : 'bg-sky-900/60 text-sky-200'
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-[0.1em] uppercase whitespace-nowrap ${
+        device ? 'border-device/40 bg-device/5 text-device' : 'border-cloud/40 bg-cloud/5 text-cloud'
       }`}
-      title={onDevice ? 'Ran privately on this device' : 'Ran in the cloud'}
+      title={device ? 'Ran privately on this device' : 'Ran in the cloud'}
     >
-      <span aria-hidden>{onDevice ? '⚡' : '☁'}</span>
-      {label}
+      {device ? <Cpu size={11} /> : <Cloud size={11} />}
+      {label ?? (device ? 'On-device' : 'Cloud')}
     </span>
   )
 }

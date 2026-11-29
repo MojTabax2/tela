@@ -1,6 +1,7 @@
 node_modules/
 dist/
-lib/
+# Functions build output only (a bare lib/ would also hide functions/src/lib).
+/functions/lib/
 .env
 .env.*
 !.env.example

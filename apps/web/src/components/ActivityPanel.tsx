@@ -10,32 +10,34 @@ function describeRedactions(r: RedactionCounts): string {
 }
 
 /** AI Activity: every call, its tier, where it ran and what was redacted. No content is kept. */
-export function ActivityPanel() {
+export function ActivityPanel({ compact = false }: { compact?: boolean }) {
   const entries = useActivity((s) => s.entries)
   const clear = useActivity((s) => s.clear)
 
   return (
-    <section className="rounded-lg border border-zinc-800 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold">AI activity</h2>
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="hud-label">AI activity</h2>
         {entries.length > 0 && (
-          <button className="text-xs text-zinc-400 hover:text-zinc-200" onClick={clear}>
+          <button className="text-xs text-ink-3 hover:text-ink" onClick={clear}>
             Clear
           </button>
         )}
       </div>
       {entries.length === 0 ? (
-        <p className="text-sm text-zinc-500">No AI calls yet.</p>
+        <p className="text-[12.5px] text-ink-3">No AI calls yet. Add a trait or a person and watch where each task runs.</p>
       ) : (
-        <ul className="space-y-2 text-sm">
-          {entries.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-2 border-b border-zinc-900 pb-2">
-              <span className="font-medium">{e.label}</span>
-              <span className="rounded bg-zinc-800 px-1.5 text-xs">{e.tier}</span>
-              {e.ok ? <InferenceBadge source={e.source} route={e.route} /> : <span className="text-xs text-red-400">failed</span>}
-              <span className="text-xs text-zinc-400">{e.ms} ms</span>
-              <span className="text-xs text-zinc-500">{describeRedactions(e.redactions)}</span>
-              {e.error && <span className="w-full text-xs text-red-400">{e.error}</span>}
+        <ul>
+          {entries.slice(0, compact ? 8 : 100).map((e) => (
+            <li key={e.id} className="grid grid-cols-[1fr_auto] gap-x-2.5 gap-y-0.5 border-b border-dashed border-line py-2 text-[12.5px]">
+              <span className="font-medium">
+                {e.label} <span className="font-mono text-[10px] text-ink-3">{e.tier}</span>
+              </span>
+              {e.ok ? <InferenceBadge source={e.source} route={e.route} /> : <span className="text-xs text-coral">failed</span>}
+              <span className="col-span-2 text-[11.5px] break-all text-ink-3">
+                {e.ms} ms · {describeRedactions(e.redactions)}
+                {e.error ? ` · ${e.error.length > 160 ? `${e.error.slice(0, 160)}…` : e.error}` : ''}
+              </span>
             </li>
           ))}
         </ul>

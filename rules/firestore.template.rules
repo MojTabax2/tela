@@ -16,13 +16,62 @@ service cloud.firestore {
       return inWorld() && request.auth.uid == uid;
     }
 
+    // ---- Profile gate (mirrors OnboardingInput in packages/core/src/profile.ts) ----
+    // `onboarded: true` is only accepted together with a valid name, date of birth,
+    // email and interesting fact. Anything partial can be saved while onboarding.
+    function validProfile(d) {
+      return d.get('name', null) is string && d.name.size() >= 1 && d.name.size() <= 80
+        && d.get('dob', null) is string && d.dob.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.get('email', null) is string && d.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && d.get('fact', null) is map
+        && d.fact.get('text', null) is string && d.fact.text.size() >= 3 && d.fact.text.size() <= 200;
+    }
+
+    // `emailVerified: true` must be backed by the sign-in token (e.g. a Google account).
+    function verifiedEmail(d) {
+      return d.get('email', null) is string
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() == d.email.lower();
+    }
+
+    function profileOk() {
+      let d = request.resource.data;
+      return (d.get('onboarded', false) != true || validProfile(d))
+        && (d.get('emailVerified', false) != true || verifiedEmail(d));
+    }
+
+    function onboarded(uid) {
+      let path = /databases/$(database)/documents/users/$(uid);
+      return exists(path) && get(path).data.get('onboarded', false) == true;
+    }
+
+    // ---- Map nodes (mirrors MapNode in packages/core/src/node.ts, loosely) ----
+    function validNode() {
+      let d = request.resource.data;
+      return d.get('kind', null) in ['person', 'place']
+        && d.get('name', null) is string && d.name.size() >= 1 && d.name.size() <= 120
+        && d.get('value', null) is number && d.value >= 0.5 && d.value <= 10
+        && (!('traits' in d) || (d.traits is list && d.traits.size() <= 50));
+    }
+
     // Everything a user owns lives under their own document: profile, nodes, news, notifications.
     // Private fields (traits, descriptions, values) never leave this subtree.
     match /users/{uid} {
-      allow read, write: if isSelf(uid);
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid) && profileOk();
+      allow delete: if isSelf(uid);
 
-      match /{document=**} {
-        allow read, write: if isSelf(uid);
+      // Nobody builds a map before the profile gate is passed.
+      match /nodes/{nodeId} {
+        allow read: if isSelf(uid);
+        allow create, update: if isSelf(uid) && onboarded(uid) && validNode();
+        allow delete: if isSelf(uid) && onboarded(uid);
+      }
+
+      // The user's other collections (news, notifications, ...). Never matches nodes,
+      // so this can't bypass the gate above (rules that match the same path OR together).
+      match /{collection}/{document=**} {
+        allow read, write: if isSelf(uid) && collection != 'nodes';
       }
     }
 

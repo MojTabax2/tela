@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 // Both generated rules files come from one template (scripts/build-rules.mjs).
@@ -18,6 +18,26 @@ const cases = [
   { world: "real", file: "firestore.rules", other: "demo", noClaimAllowed: true },
   { world: "demo", file: "firestore.demo.rules", other: "real", noClaimAllowed: false },
 ] as const;
+
+/** A profile that passes the gate (name, DOB, email, interesting fact). */
+const profile = (name: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  dob: "1990-01-01",
+  email: `${name.toLowerCase()}@example.com`,
+  fact: { text: "Climbed Kilimanjaro twice", visible: true },
+  onboarded: true,
+  ...extra,
+});
+
+/** A node that passes validNode(). */
+const person = (name: string, extra: Record<string, unknown> = {}) => ({
+  kind: "person",
+  name,
+  type: "friend",
+  value: 6,
+  traits: [],
+  ...extra,
+});
 
 describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllowed }) => {
   let env: RulesTestEnvironment;
@@ -36,8 +56,8 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
-      await setDoc(doc(db, "users/alice"), { name: "Alice" });
-      await setDoc(doc(db, "users/alice/nodes/n1"), { name: "Bob", traits: ["private"] });
+      await setDoc(doc(db, "users/alice"), profile("Alice"));
+      await setDoc(doc(db, "users/alice/nodes/n1"), person("Bob", { traits: [{ text: "private" }] }));
       await setDoc(doc(db, "edges/alice_bob"), { parties: ["alice", "bob"], status: "faint" });
       await setDoc(doc(db, "connectionRequests/r1"), { from: "alice", to: "bob", status: "pending" });
       await setDoc(doc(db, "entities/sergey-brin"), { name: "Sergey Brin" });
@@ -53,20 +73,24 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
     const db = as("alice");
     await assertSucceeds(getDoc(doc(db, "users/alice")));
     await assertSucceeds(getDoc(doc(db, "users/alice/nodes/n1")));
-    await assertSucceeds(setDoc(doc(db, "users/alice/nodes/n2"), { name: "Carol" }));
+    await assertSucceeds(setDoc(doc(db, "users/alice/nodes/n2"), person("Carol")));
+    await assertSucceeds(setDoc(doc(db, "users/alice/news/x1"), { headline: "Hello" }));
+    await assertSucceeds(getDoc(doc(db, "users/alice/news/x1")));
   });
 
   it("hides one user's data from another", async () => {
     const db = as("bob");
     await assertFails(getDoc(doc(db, "users/alice")));
     await assertFails(getDoc(doc(db, "users/alice/nodes/n1")));
-    await assertFails(setDoc(doc(db, "users/alice/nodes/n9"), { name: "x" }));
+    await assertFails(setDoc(doc(db, "users/alice/nodes/n9"), person("x")));
+    await assertFails(getDoc(doc(db, "users/alice/news/x1")));
+    await assertFails(setDoc(doc(db, "users/alice/news/x1"), { headline: "x" }));
   });
 
   it(`rejects sessions from the ${other} world`, async () => {
     const db = as("alice", { world: other });
     await assertFails(getDoc(doc(db, "users/alice")));
-    await assertFails(setDoc(doc(db, "users/alice/nodes/n2"), { name: "x" }));
+    await assertFails(setDoc(doc(db, "users/alice/nodes/n2"), person("x")));
   });
 
   it(`${noClaimAllowed ? "accepts" : "rejects"} sessions without a world claim`, async () => {
@@ -79,6 +103,99 @@ describe.each(cases)("$file ($world world)", ({ world, file, other, noClaimAllow
     const db = env.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(db, "users/alice")));
     await assertFails(getDoc(doc(db, "entities/sergey-brin")));
+  });
+
+  describe("profile gate", () => {
+    it("saves a partial profile while onboarding", async () => {
+      const db = as("carol");
+      await assertSucceeds(setDoc(doc(db, "users/carol"), { name: "Carol" }));
+      await assertSucceeds(setDoc(doc(db, "users/carol"), { name: "Carol", onboarded: false }, { merge: true }));
+    });
+
+    it("rejects onboarded=true unless all four fields are valid", async () => {
+      const db = as("carol");
+      const ref = doc(db, "users/carol");
+      await assertFails(setDoc(ref, { name: "Carol", onboarded: true }));
+      await assertFails(setDoc(ref, profile("Carol", { name: "" })));
+      await assertFails(setDoc(ref, profile("Carol", { dob: "June 1, 1990" })));
+      await assertFails(setDoc(ref, profile("Carol", { email: "carol@example" })));
+      await assertFails(setDoc(ref, profile("Carol", { email: "carol @example.com" })));
+      await assertFails(setDoc(ref, profile("Carol", { fact: { text: "hi" } })));
+      await assertFails(setDoc(ref, profile("Carol", { fact: "Climbed Kilimanjaro" })));
+      await assertFails(setDoc(ref, profile("Carol", { name: "x".repeat(81) })));
+      await assertSucceeds(setDoc(ref, profile("Carol")));
+    });
+
+    it("keeps validating after onboarding", async () => {
+      const db = as("alice");
+      await assertSucceeds(setDoc(doc(db, "users/alice"), { name: "Alice L." }, { merge: true }));
+      await assertFails(setDoc(doc(db, "users/alice"), { dob: "someday" }, { merge: true }));
+    });
+
+    it("only accepts emailVerified=true when the sign-in token backs it", async () => {
+      const verified = { emailVerified: true };
+      await assertFails(setDoc(doc(as("carol"), "users/carol"), profile("Carol", verified)));
+      await assertFails(
+        setDoc(
+          doc(as("carol", { world, email: "someone@else.com", email_verified: true }), "users/carol"),
+          profile("Carol", verified),
+        ),
+      );
+      await assertFails(
+        setDoc(
+          doc(as("carol", { world, email: "carol@example.com", email_verified: false }), "users/carol"),
+          profile("Carol", verified),
+        ),
+      );
+      await assertSucceeds(
+        setDoc(
+          doc(as("carol", { world, email: "Carol@Example.com", email_verified: true }), "users/carol"),
+          profile("Carol", verified),
+        ),
+      );
+    });
+
+    it("lets owners delete their profile", async () => {
+      await assertSucceeds(deleteDoc(doc(as("alice"), "users/alice")));
+    });
+  });
+
+  describe("map nodes", () => {
+    it("are refused before onboarding and allowed after", async () => {
+      const db = as("carol");
+      const node = doc(db, "users/carol/nodes/c1");
+      await assertFails(setDoc(node, person("Dean")));
+      await assertSucceeds(setDoc(doc(db, "users/carol"), { name: "Carol" }));
+      await assertFails(setDoc(node, person("Dean")));
+      await assertSucceeds(setDoc(doc(db, "users/carol"), profile("Carol")));
+      await assertSucceeds(setDoc(node, person("Dean")));
+      await assertSucceeds(getDoc(node));
+    });
+
+    it("can't be written through the generic owner rule", async () => {
+      // Not onboarded: a deeper path under nodes is refused too.
+      await assertFails(setDoc(doc(as("carol"), "users/carol/nodes/c1/history/h1"), { x: 1 }));
+    });
+
+    it("must be valid", async () => {
+      const db = as("alice");
+      const ref = doc(db, "users/alice/nodes/n3");
+      await assertFails(setDoc(ref, person("Dean", { value: 11 })));
+      await assertFails(setDoc(ref, person("Dean", { value: 0 })));
+      await assertFails(setDoc(ref, person("Dean", { value: "9" })));
+      await assertFails(setDoc(ref, person("Dean", { kind: "x" })));
+      await assertFails(setDoc(ref, person("")));
+      await assertFails(setDoc(ref, person("x".repeat(121))));
+      await assertFails(setDoc(ref, person("Dean", { traits: "hates spiders" })));
+      await assertFails(setDoc(ref, person("Dean", { traits: Array.from({ length: 51 }, (_, i) => ({ text: `t${i}` })) })));
+      await assertSucceeds(setDoc(ref, person("Dean", { value: 0.5 })));
+      await assertSucceeds(setDoc(ref, { kind: "place", name: "Acme", type: "work", value: 7 }));
+    });
+
+    it("can be deleted by an onboarded owner", async () => {
+      await assertSucceeds(deleteDoc(doc(as("alice"), "users/alice/nodes/n1")));
+      await assertFails(deleteDoc(doc(as("bob"), "users/alice/nodes/n1")));
+    });
   });
 
   it("lets only the two parties read an edge, and nobody write one", async () => {

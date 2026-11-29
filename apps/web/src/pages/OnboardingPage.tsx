@@ -1,0 +1,179 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { FACT_MAX, FACT_MIN, OnboardingInput, type StructuredTrait } from '@tela/core'
+import { runAi, type AiResult } from '../ai/index.ts'
+import { structureTraitTask } from '../ai/tasks/structureTrait.ts'
+import { completeOnboarding } from '../data/repos/profile.ts'
+import { signOut, useDb, useSession } from '../data/session.ts'
+import { DeviceModelCard } from '../components/DeviceModelCard.tsx'
+import { InferenceBadge } from '../components/InferenceBadge.tsx'
+import { StarField } from '../components/StarField.tsx'
+import { TelaMark } from '../components/TelaMark.tsx'
+
+type Field = 'name' | 'dob' | 'email' | 'fact'
+
+/**
+ * The profile gate: "Light your star". Four fields, then the map opens.
+ * The interesting fact is structured on-device as you type (the first hybrid-AI moment).
+ */
+export function OnboardingPage() {
+  const user = useSession((s) => s.user)
+  const db = useDb()
+  const [name, setName] = useState(user?.displayName ?? '')
+  const [dob, setDob] = useState('')
+  const [email, setEmail] = useState(user?.email ?? '')
+  const [fact, setFact] = useState('')
+  /** The on-device structuring of the fact, and the exact text it was made from. */
+  const [structured, setStructured] = useState<{ text: string; result: AiResult<StructuredTrait> } | null>(null)
+  const [structuring, setStructuring] = useState(false)
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const lastStructured = useRef('')
+
+  const fromGoogle = !!user && !user.isAnonymous && !!user.email
+  const emailVerified = !!user?.emailVerified && !!user.email && user.email === email.trim().toLowerCase()
+
+  const parsed = useMemo(
+    () => OnboardingInput.safeParse({ name, dob, email, fact: { text: fact } }),
+    [name, dob, email, fact],
+  )
+  const issues = useMemo(() => {
+    const out: Partial<Record<Field, string>> = {}
+    if (!parsed.success) for (const i of parsed.error.issues) out[i.path[0] as Field] ??= i.message
+    return out
+  }, [parsed])
+  const okCount = (['name', 'dob', 'email', 'fact'] as const).filter((f) => !issues[f]).length
+
+  // Structure the fact on-device once typing pauses.
+  useEffect(() => {
+    const text = fact.trim()
+    if (text.length < FACT_MIN || text === lastStructured.current) return
+    const timer = setTimeout(async () => {
+      lastStructured.current = text
+      setStructuring(true)
+      try {
+        setStructured({ text, result: await runAi(structureTraitTask, { personName: name.trim() || 'me', trait: text }) })
+      } catch {
+        setStructured(null) // still fine: the fact is saved as text
+      } finally {
+        setStructuring(false)
+      }
+    }, 900)
+    return () => clearTimeout(timer)
+  }, [fact, name])
+
+  if (!user) return null
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setTouched({ name: true, dob: true, email: true, fact: true })
+    if (!parsed.success) return
+    setSaving(true)
+    setError(null)
+    try {
+      const s = structured?.text === fact.trim() ? structured.result.data : undefined
+      await completeOnboarding(db, user.uid, { ...parsed.data, fact: { ...parsed.data.fact, ...s } }, emailVerified)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setSaving(false)
+    }
+  }
+
+  const show = (f: Field) => (touched[f] ? issues[f] : undefined)
+
+  return (
+    <main className="sky-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
+      <StarField />
+      <form onSubmit={onSubmit} noValidate className="card relative w-full max-w-[460px] bg-panel/90 p-7 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <TelaMark withWord />
+          <button type="button" className="text-xs text-ink-3 hover:text-ink" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </div>
+        <p className="hud-label mt-6">Before your map opens</p>
+        <h1 className="mt-1 text-[22px] font-bold">Light your star</h1>
+        <p className="text-[13px] text-ink-3">
+          Four things, about a minute. Confirmed connections see your name and your fact. Date of birth and email stay private.
+        </p>
+        <div className="my-4 flex gap-1.5" aria-label={`${okCount} of 4 done`}>
+          {[0, 1, 2, 3].map((i) => (
+            <i
+              key={i}
+              className={`h-1 flex-1 rounded-full ${i < okCount ? 'bg-gold shadow-[0_0_10px_rgba(255,196,90,.45)]' : 'bg-line-2'}`}
+            />
+          ))}
+        </div>
+
+        <Labeled label="Name" hint={fromGoogle && user.displayName === name ? 'from Google' : undefined} error={show('name')}>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} autoComplete="name" aria-invalid={!!show('name')} />
+        </Labeled>
+        <Labeled label="Date of birth" hint="private" error={show('dob')}>
+          <input className="input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, dob: true }))} autoComplete="bday" aria-invalid={!!show('dob')} />
+        </Labeled>
+        <Labeled label="Email" hint={emailVerified ? '✓ verified' : 'private'} hintClass={emailVerified ? 'text-device' : undefined} error={show('email')}>
+          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, email: true }))} autoComplete="email" aria-invalid={!!show('email')} />
+        </Labeled>
+        <Labeled label="One interesting fact about you" hint="required" hintClass="text-gold" error={show('fact')}>
+          <input
+            className="input border-gold/45"
+            value={fact}
+            maxLength={FACT_MAX}
+            placeholder="I sailed solo from San Francisco to Hawaii"
+            onChange={(e) => setFact(e.target.value)}
+            onBlur={() => setTouched((t) => ({ ...t, fact: true }))}
+            aria-invalid={!!show('fact')}
+          />
+          <div className="mt-2 flex min-h-[22px] flex-wrap items-center gap-1.5">
+            {structuring && <span className="hud-label">structuring…</span>}
+            {!structuring && structured?.text === fact.trim() && (
+              <>
+                <InferenceBadge source={structured.result.source} route={structured.result.route} />
+                {[structured.result.data.sentiment, structured.result.data.object, structured.result.data.category].map((v) => (
+                  <span key={v} className="rounded-md bg-line px-1.5 py-0.5 font-mono text-[10.5px] text-ink-2">
+                    {v}
+                  </span>
+                ))}
+              </>
+            )}
+          </div>
+        </Labeled>
+
+        <div className="mt-3">
+          <DeviceModelCard compact />
+        </div>
+
+        <button className="btn btn-primary mt-5 w-full py-3 text-[14px]" disabled={saving}>
+          {saving ? 'Lighting your star…' : 'Open my map'}
+        </button>
+        {error && <p className="mt-3 text-sm text-coral">{error}</p>}
+        <p className="mt-3 text-center text-[12px] text-ink-3">Map, Reach, News and Inbox stay locked until these four are in.</p>
+      </form>
+    </main>
+  )
+}
+
+function Labeled({
+  label,
+  hint,
+  hintClass,
+  error,
+  children,
+}: {
+  label: string
+  hint?: string | undefined
+  hintClass?: string | undefined
+  error?: string | undefined
+  children: ReactNode
+}) {
+  return (
+    <label className="mb-3 block">
+      <span className="field-label">
+        {label}
+        {hint && <span className={hintClass ?? ''}>{hint}</span>}
+      </span>
+      {children}
+      {error && <span className="mt-1 block text-[12px] text-coral">{error}</span>}
+    </label>
+  )
+}

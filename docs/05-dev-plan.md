@@ -48,20 +48,21 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 - [x] Research: the references in `06-design-direction.md`, plus current renderer versions (react-force-graph-2d 1.29, Sigma.js 4.0, PixiJS 8, Cytoscape 3.35)
 - [x] Prototype the riskiest visual on the real renderer (force-graph) with demo-shaped data: value rings, sectors, lit vs faint nodes, the Sergey route lighting up
 - [x] Proposal page `docs/design/proposal/index.html`: style tile, **onboarding gate**, live map, Reach route state, HUD panel, node card (incl. **news badge + trait suggestion**), mobile width, renderer table
-- [ ] **You approve or adjust → then G1 UI starts.** Renderer decision recorded (`react-force-graph-2d` vs Sigma.js vs PixiJS behind `GraphView`)
+- [x] **Approved Nov 28: "Constellation", stars = value, sky = sector, react-force-graph-2d behind `GraphView`.**
 
 ## G1 — My Map + on-device AI (4.5h) → 🟡 Ship gate
 
-- [ ] Design tokens + component styling from the approved proposal
-- [ ] **Onboarding gate**: required **name, DOB, one email, one interesting fact** (fact structured on-device into your first trait). Optional: more emails/phones, socials, **per-field findability toggles**, "Enable private on-device AI" step. The shell redirects to `/onboarding` until `onboarded`. Rules validate the profile and refuse node writes before it; rules tests for both
-- [ ] Email verification link for typed emails (Google emails are already verified); unverified emails never enter the matching index
-- [ ] Add/edit **place** (name, type, description, socials, website, News Pull toggle)
-- [ ] Add/edit **person** (contacts, DOB, description, socials, connection type + subtype, traits, attach to you or to a place)
-- [ ] **Value**: type prior → **on-device `suggestValue`** (`{delta, reason}`) → slider (0.5 steps) with the reason shown
-- [ ] **On-device `structureTrait`** per trait (JSON)
-- [ ] **Pseudonymizer** + cloud fallback for T1 tasks; AI Activity panel shows tier, where it ran, and what was redacted
-- [ ] **Map** (`GraphView`): approved look, value rings, node states, node card, filters
-- [ ] Triggers v1: `adj` projection on node write (idempotent)
+**Status (Nov 28, night):** built, tested and deployed. Verified on the full emulators: guest → onboarding gate (validation, redirect) → empty sky → add a person and a place → card → 12-star map with `adj` entries for all 12. Waiting on a signed-in check of the on-device / cloud AI badges in a normal browser.
+
+- [x] Design tokens (Tailwind 4 `@theme`), self-hosted Inter + JetBrains Mono, Lucide icons, HUD shell, star-field sign-in
+- [x] **Onboarding gate** ("Light your star"): name, DOB, email, interesting fact (structured on-device as you type), "Enable private on-device AI". `ProfileGate` redirects to `/onboarding`. Rules validate the profile, back `emailVerified` with the token, and refuse node writes before the gate (36 rules tests). *Moved to G4: the email verification link and per-field findability toggles (they matter only once matching exists)*
+- [x] Add/edit **place** (name, type, value, notes, website, social, News Pull)
+- [x] Add/edit **person** (connection type + family subtype, through a place, value, notes, traits, email/phone/birthday/social, News Pull). Removing a place detaches its people
+- [x] **Value**: type prior → **on-device `suggestValue`** (`{delta, reason}`) → slider (0.5 steps) with the reason and badge
+- [x] **On-device `structureTrait`** per trait and for your own fact
+- [x] **Pseudonymizer** + redacted cloud fallback for T1 (existing router); AI Activity in the Feed tab
+- [x] **Map** (`GraphView`): the approved look (rings, sectors, stars by value, place hexagons, labels that never overlap), node card, star color toggle, "dim below" filter, fit, empty state
+- [x] Triggers v1: `adjOnNodeWriteReal` / `adjOnNodeWriteDemo` keep `adj/{uid}` in sync (idempotent; suggested links stay private)
 
 **Done when:** a new real user can build a map of 10+ nodes in `(default)`, with on-device AI suggestions and a visible badge (cloud with redaction when the flag is off).
 
@@ -90,6 +91,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 
 ## G4 — Network: matching, faint links, backfill, expand (4h)
 
+- [ ] **Per-field findability toggles** on Me, and an **email verification link** for typed emails (from G1). Only verified, findable facts enter `idx/`
 - [ ] `packages/core/normalize` (email, phone E.164, socials, names, DOB) + tests
 - [ ] HMAC blind index (per-world pepper in Secret Manager): `idx/` and `shadowIdx/` projections
 - [ ] `matchNodeV1`: ≥ 4 facts, or 3 facts + 2 mutual connections; DOB veto → "They're on Tela" chip

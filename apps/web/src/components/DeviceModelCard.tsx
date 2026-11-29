@@ -1,41 +1,46 @@
 import { useEffect } from 'react'
+import { Cpu } from 'lucide-react'
 import { useDeviceModel } from '../ai/deviceModel.ts'
 
 const STATUS_TEXT: Record<string, string> = {
   checking: 'Checking this browser…',
   unsupported:
-    'This browser has no on-device model. Use Chrome desktop 139+ with chrome://flags/#prompt-api-for-gemini-nano-multimodal-input enabled. Until then, private tasks use the cloud with names and contacts removed.',
-  unavailable: 'This device can’t run the on-device model. Private tasks use the cloud with names and contacts removed.',
-  downloadable: 'The private on-device model isn’t downloaded yet.',
+    'This browser has no on-device model (Chrome desktop 139+ has one). Private tasks use the cloud with names and contacts removed first.',
+  unavailable: 'This device can’t run the on-device model. Private tasks use the cloud with names and contacts removed first.',
+  downloadable: 'Download Gemini Nano once and your notes about people never leave this device.',
   downloading: 'Downloading the on-device model…',
   available: 'Private on-device AI is ready. Your notes about people stay on this device.',
   error: 'Something went wrong with the on-device model.',
 }
 
-/** The "Enable private on-device AI" step. The download must start from a click. */
-export function DeviceModelCard() {
+/** The "Enable private on-device AI" step. Chrome only downloads the model from a click. */
+export function DeviceModelCard({ compact = false }: { compact?: boolean }) {
   const { status, progress, error, check, enable } = useDeviceModel()
 
   useEffect(() => {
     void check()
   }, [check])
 
+  const ready = status === 'available'
   return (
-    <section className="rounded-lg border border-zinc-800 p-4">
-      <h2 className="mb-1 font-semibold">Private on-device AI</h2>
-      <p className="text-sm text-zinc-400">{STATUS_TEXT[status] ?? status}</p>
+    <section className={`card ${compact ? 'p-3' : 'p-4'}`}>
+      <div className="flex items-center gap-2">
+        <Cpu size={15} className={ready ? 'text-device' : 'text-ink-3'} />
+        <h2 className="text-[13px] font-semibold">Private on-device AI</h2>
+        {ready && <span className="ml-auto font-mono text-[10px] font-bold tracking-[0.1em] text-device">READY</span>}
+      </div>
+      <p className="mt-1 text-[12.5px] text-ink-2">{STATUS_TEXT[status] ?? status}</p>
       {status === 'downloading' && (
-        <progress className="mt-2 w-full" max={1} value={progress} aria-label="Download progress" />
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+          <div className="h-full bg-device transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
       )}
       {(status === 'downloadable' || status === 'error') && (
-        <button
-          className="mt-3 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium hover:bg-emerald-500"
-          onClick={() => void enable()}
-        >
-          Enable private on-device AI
+        <button className="btn btn-sm mt-3 border-device/40 bg-device/10 text-device" onClick={() => void enable()}>
+          <Cpu size={12} /> Enable private on-device AI
         </button>
       )}
-      {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+      {error && <p className="mt-2 text-xs text-coral">{error}</p>}
     </section>
   )
 }
