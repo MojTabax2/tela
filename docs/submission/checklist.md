@@ -8,7 +8,7 @@ Submit by **1:00 PM PT**, then use the last hour only to edit text.
 - [x] New sign-ins start in Demo mode (`DEMO_DEFAULT_ON=true` in `functions/.env.prod`)
 - [x] Demo database reseeded (1,005 people; Sergey Brin 4 hops, Kevin Bacon 6 strong hops)
 - [x] "Show how Tela's AI works" on by default (`VITE_AI_INSIGHTS_DEFAULT=true`)
-- [x] Public repo with an MIT license: https://github.com/MojTabax2/tela
+- [x] Public repo with an Apache-2.0 license (LICENSE + NOTICE): https://github.com/MojTabax2/tela
 - [x] README with the judge tour and how hybrid inference is used
 - [x] Devpost text drafted: [devpost.md](devpost.md)
 - [x] Video script: [video-script.md](video-script.md)

@@ -107,4 +107,4 @@ Tests: `npm test` (core, seed, functions, web) and `npm run test:rules` (securit
 
 ## License
 
-[MIT](LICENSE)
+Copyright 2026 Mojtaba Javid. Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).

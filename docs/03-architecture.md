@@ -43,7 +43,7 @@ tela/                              npm workspaces
                                    match scoring, reach algorithm, bands, value priors
   packages/seed/                   demo world generator + story assertions
   scripts/                         demo:seed · demo:reset · demo:teardown · rebuild-projections
-  firestore.rules  firestore.demo.rules  firebase.json  LICENSE (MIT)
+  firestore.rules  firestore.demo.rules  firebase.json  LICENSE (Apache-2.0)  NOTICE
 ```
 
 ## 2. Data model (Firestore)

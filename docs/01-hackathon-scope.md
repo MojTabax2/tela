@@ -20,7 +20,7 @@
 ## What to submit (mirror text ⚠)
 
 1. A **working demo** (for us: a hosted URL)
-2. A **public open-source repo with a license** (MIT is the easy choice)
+2. A **public open-source repo with a license** (Tela uses Apache-2.0)
 3. A **demo video of up to 3 minutes**
 4. A **project description**
 

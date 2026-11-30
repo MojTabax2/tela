@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Tela: a private, living map of your relationships, plus the warmest route to anyone. Built with Firebase AI Logic hybrid inference.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "workspaces": [
     "packages/*",

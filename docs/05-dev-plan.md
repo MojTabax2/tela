@@ -32,7 +32,7 @@ Order is chosen by **judging value per hour**: hybrid inference depth (criterion
 - [x] **Functions** deployed. Workspace org policies handled: build service-account roles, and callables opened per function by the `postdeploy` hook (`scripts/open-callables.mjs`). An unauthenticated call now reaches the code and gets `UNAUTHENTICATED`
 - [x] **App Check** with Fraud Defense (reCAPTCHA Enterprise): key verified (score type, right domains, right project)
 - [ ] Signed-in live check in a normal browser
-- [x] Monorepo (npm workspaces): `apps/web` (Vite 8, React 19, TS 7), `functions` (esbuild bundle), `packages/core` (pure TS + zod), `tests/rules`. MIT LICENSE. (`packages/seed` arrives in G2.) *Public GitHub repo: pending your OK*
+- [x] Monorepo (npm workspaces): `apps/web` (Vite 8, React 19, TS 7), `functions` (esbuild bundle), `packages/core` (pure TS + zod), `tests/rules`. LICENSE (Apache-2.0, MIT until Nov 30). (`packages/seed` arrives in G2.) *Public GitHub repo: pending your OK*
 - [x] **`apps/web/src/data/world.ts`** + `functions/src/lib/world.ts` (`dbFor`): the only places that choose a database. `setWorldV1` callable flips the `world` claim (Demo mode toggle, default for first sign-in)
 - [x] One rules template → `firestore.rules` + `firestore.demo.rules` (cross-world rejection), wired in `firebase.json`. **18/18 rules tests pass** (`npm run test:rules`, JDK 21)
 - [x] **AI router**: `device` / `cloud` / `hybrid` / `grounded` routes, pseudonymizer with local restore, `deviceReady()`, "Enable private on-device AI" with download progress, **inference badge**, AI Activity log (no content stored). 11 unit tests
