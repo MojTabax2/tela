@@ -101,7 +101,8 @@ export function createRouter(deps: RouterDeps) {
         answer = await cloudRedacted()
       }
 
-      const data = (task.output ? task.output.parse(parseJson(answer.text)) : answer.text.trim()) as O
+      const parsed = task.output ? parseJson(answer.text) : null
+      const data = (task.output ? task.output.parse(task.coerce ? task.coerce(parsed) : parsed) : answer.text.trim()) as O
       const source = answer.source ?? DEFAULT_SOURCE[route]
       const ms = Math.round(deps.now() - start)
       deps.log({ taskId: task.id, label: task.label, tier: task.tier, route, source, redactions, ms, ok: true })

@@ -122,17 +122,22 @@ No credentials needed.
 2. Click "Continue as guest" (or sign in with Google). New accounts start in Demo mode: a synthetic network of 1,005 fictional people.
 3. Fill in the four onboarding fields (any name, a birthday, an email such as you@example.com, and a fun fact). Your demo map opens with 26 people.
 
+Where the AI runs: the "AI activity" log (bottom of the Feed panel on the map, and on Me) tags every call On-device, Cloud · search or Cloud · redacted, and shows what was removed.
+
 Things to try:
-- Reach: pick Sergey Brin (three routes; the best goes through your friend Linus, about 50%) or Kevin Bacon (six strong intros). On the map, the "Reach ideas · today" cards open a route directly.
-- Feed: Ada's engagement > "Draft a congratulations note" and "Engagement gift ideas".
-- Person > Smart add: describe someone in one sentence > "Fill in the form".
+- News (top bar) > Pull now: both halves of hybrid in one click. The web search for the public places on your map runs in the cloud, grounded in Google Search (Cloud · search, with sources). Each new story is then checked on your device for whether it matters to you (On-device).
+- News > Ada's engagement > "Draft a congratulations note" and "Engagement gift ideas" (private, On-device).
+- Person > Smart add: describe someone in one sentence > "Fill in the form" (private, On-device; Gemini Nano can take up to half a minute).
+- Reach: pick Sergey Brin (three routes; the best goes through your friend Linus, about 50%) or Kevin Bacon (six strong intros). "Draft my ask" writes the first message privately (On-device). On the map, the "Reach ideas · today" cards open a route directly.
 - Map: double-click Linus to see his connections; double-click a sector or a place to spotlight it; press Esc to go back.
-- Mary's card > "Secret crush": it's mutual. Edit > Partner > the heart fills in.
+- Mary's card > "Secret crush": it's mutual. Edit > Partner > the heart fills in. Ratings and crushes never go to any model.
 - Inbox: open a request to see how you're connected, then Accept.
 
-On-device AI: recent Chrome desktop versions include the Prompt API. The "Private on-device AI" card in the Feed shows whether Gemini Nano is ready, and offers "Enable private on-device AI" if it needs a download. On older Chrome versions, turn on chrome://flags/#prompt-api-for-gemini-nano-multimodal-input and restart. Without on-device AI, everything still works: private tasks fall back to the cloud with names removed.
+The private fallback (Cloud · redacted): when Gemini Nano is ready, Chrome keeps every private task on your device, Incognito included. To see what a machine without it does, open the same link in a browser without Gemini Nano (for example Firefox), continue as guest, and run Smart add or "Draft my ask" again. The log shows the call went to the cloud and how many names, emails, phones and dates were replaced before the prompt left your device.
 
-"Show how Tela's AI works" is on, so the bottom of the Feed (and Me) shows where every AI call ran. Me > "Reset demo" restores the starting state.
+On-device AI: recent Chrome desktop versions include the Prompt API. The "Private on-device AI" card in the Feed shows whether Gemini Nano is ready, and offers "Enable private on-device AI" if it needs a download. On older Chrome versions, turn on chrome://flags/#prompt-api-for-gemini-nano-multimodal-input and restart.
+
+Me > "Reset demo" restores the starting state.
 ```
 
 ## URL to your open-source license

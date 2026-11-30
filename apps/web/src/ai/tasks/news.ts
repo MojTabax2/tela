@@ -18,6 +18,26 @@ export const NewsSearch = z.object({
 })
 export type NewsSearch = z.infer<typeof NewsSearch>
 
+/** Grounded answers can't use a response schema, so the model sometimes sends a bare list (or more than 5). */
+export function coerceNewsSearch(raw: unknown): unknown {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? ((raw as { items?: unknown }).items ?? Object.values(raw).find(Array.isArray))
+      : undefined
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+  const items = (Array.isArray(list) ? list : [])
+    .filter((it): it is Record<string, unknown> => !!it && typeof it === 'object')
+    .map((it) => ({
+      headline: str(it.headline ?? it.title, 300),
+      summary: str(it.summary, 600),
+      date: str(it.date, 20),
+      url: str(it.url ?? it.link, 1000),
+    }))
+    .filter((it) => it.headline)
+  return { items: items.slice(0, 5) }
+}
+
 export interface NewsSearchInput {
   name: string
   /** Public disambiguators only: organization, city, website. Never private notes. */
@@ -31,6 +51,7 @@ export const newsSearchTask: AiTask<NewsSearchInput, NewsSearch> = {
   tier: 'T0',
   grounded: true,
   output: NewsSearch,
+  coerce: coerceNewsSearch,
   system:
     'You find recent public news about a specific person or organization using Google Search. Only include items clearly about them ' +
     '(check the context), from the last 30 days, newest first, at most 5. If nothing relevant, return an empty list. ' +

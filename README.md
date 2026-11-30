@@ -8,16 +8,20 @@ Built for **#BuildHybridAI 2026** with **Firebase AI Logic hybrid inference**. E
 
 ## For judges: a 5-minute tour
 
+Every AI step below says where it runs. The **AI activity** log (at the bottom of the Feed panel on the map, and on Me) tags each call **On-device**, **Cloud · search** or **Cloud · redacted**, with what was removed.
+
 1. **Sign in** with Google or as a guest. You land in Demo mode. Fill in the four onboarding fields (name, birthday, email, one interesting fact) and your map opens.
 2. **The map.** You're the gold star in the middle. Distance is closeness (your private 0.5–10 rating), the four sectors are family, friends, work and community.
    - **Single click** a star for their card; **double click** someone on Tela (Linus Engelbart) to see *their* connections around them, up to 3 links from you. Esc or a double click on empty sky takes you back.
    - **Double click a sector** (or a place like Northwind Labs) to spotlight it and everything tied to it.
    - **Reach ideas · today** (top left): three people worth reaching, picked fresh each day. Click one.
-3. **Reach.** Pick **Sergey Brin**: three routes, each scored by how likely every person on the way is to pass your ask along. The best goes through your friend Linus (≈ 50%), not the LinkedIn connection who works at Google (≈ 0.5%). Then try **Kevin Bacon**: six strong, warm introductions away (a nod to the six degrees). "Draft my ask" writes the message to the first person, privately.
-4. **Feed.** Big news from your people comes with next steps: Ada got engaged, so *Draft a congratulations note* and *Engagement gift ideas*, written from your notes on Ada and what she shares with you on Tela. Birthdays coming up get gift ideas from traits ("Loves blue hydrangeas").
-5. **Inbox.** Four people already have you on their map. Open one to see how you're connected, then accept or decline.
-6. **Me.** Turn on **Show how Tela's AI works** to see where every AI call ran (on this device, or in the cloud with names removed) and what was redacted.
-7. **Secret crush** (on Mary's card): it's mutual in the demo, and her star gets an empty heart. Mark each other Partner and it fills in.
+3. **Reach.** Pick **Sergey Brin**: three routes, each scored by how likely every person on the way is to pass your ask along. The best goes through your friend Linus (≈ 50%), not the LinkedIn connection who works at Google (≈ 0.5%). Then try **Kevin Bacon**: six strong, warm introductions away (a nod to the six degrees). "Draft my ask" writes the message to the first person, privately (*On-device*).
+4. **News** (top bar) → **Pull now**: both halves of hybrid in one click. The web search for the public places on your map (Stanford, Google) runs in the cloud, grounded in Google Search (*Cloud · search*, with sources). Each new story is then checked on your device for whether it matters to you (*On-device*).
+   - Big news from your people comes with next steps: Ada got engaged, so *Draft a congratulations note* and *Engagement gift ideas*, written from your notes on Ada and what she shares with you on Tela (*On-device*). Birthdays coming up get gift ideas from traits ("Loves blue hydrangeas").
+5. **Smart add** (Person, on the map): "Met Dana Kim at NeurIPS, PM at Northwind Labs, loves bouldering" → **Fill in the form** (*On-device*; Gemini Nano can take up to half a minute).
+6. **Inbox.** Four people already have you on their map. Open one to see how you're connected, then accept or decline.
+7. **Secret crush** (on Mary's card): it's mutual in the demo, and her star gets an empty heart. Mark each other Partner and it fills in. Ratings and crushes never go to any model.
+8. **The private fallback** (*Cloud · redacted*). When Gemini Nano is ready, Chrome keeps every private task on your device, Incognito included. To see what a machine without it does, open the same link in a browser without Gemini Nano (for example Firefox), continue as guest, and run Smart add or "Draft my ask" again. The log shows the call went to the cloud and how many names, emails, phones and dates were replaced before the prompt left your device.
 
 **On-device AI (optional).** Recent Chrome desktop versions include the Prompt API: the **Private on-device AI** card in the Feed shows when Gemini Nano is ready, or offers **Enable private on-device AI** if it needs a download (once). On older versions (139+), enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` and restart Chrome first. Without it, everything still works: private tasks go to the cloud with names, emails, phones and dates replaced by placeholders, and the answer is restored on your device.
 

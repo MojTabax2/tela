@@ -14,6 +14,8 @@ export interface AiTask<I, O> {
   system?: string
   /** Structured output. Without it the answer is plain text. */
   output?: z.ZodType<O>
+  /** Reshapes the parsed JSON before `output` validates it (grounded answers can't be held to a schema). */
+  coerce?(raw: unknown): unknown
   prompt(input: I): string
   /** T1: names of the user's people in this prompt, pseudonymized before any cloud call. */
   entities?(input: I): string[]
